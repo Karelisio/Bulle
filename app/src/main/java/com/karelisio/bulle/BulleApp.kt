@@ -19,5 +19,19 @@ class BulleApp : Application(), Configuration.Provider {
         Modules.registerAll()
         Reliability.scheduleWatchdog(this)
         BackupScheduler.schedule(this)
+        // Pourquoi le processus s'est-il arrêté la dernière fois ? (hors fil principal)
+        Thread({ com.karelisio.bulle.system.ExitLog.report(this) }, "bulle-exitlog").start()
+        if (BuildConfig.DEBUG) enableStrictMode()
+    }
+
+    /** Debug seulement : signale E/S et réseau sur le fil principal, objets non fermés. */
+    private fun enableStrictMode() {
+        android.os.StrictMode.setThreadPolicy(
+            android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build(),
+        )
+        android.os.StrictMode.setVmPolicy(
+            android.os.StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectLeakedRegistrationObjects()
+                .detectActivityLeaks().penaltyLog().build(),
+        )
     }
 }
