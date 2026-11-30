@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.10.2
+**Fiabilité**
+- Une erreur dans un module ne fait plus planter toute l'appli (île, Volet, notifications) : elle est notée dans le Journal.
+- Au démarrage du service, l'île attend vos réglages : plus d'île ni de modules lancés un instant avec les valeurs par défaut.
+- Accès aux notifications délié par le système (MagicOS) : reliaison demandée aussitôt, au lieu d'attendre la surveillance (15 min).
+- Réactivation forcée de l'accessibilité terminée avant de rendre la main : le service ne peut plus rester décoché si l'appli est gelée pendant l'opération.
+- La surveillance ne recoche plus l'accessibilité si tout est coupé dans Bulle (île, Volet, Halo, Bords, Veille) : un service décoché volontairement le reste.
+- Fenêtre de l'île ou zone tactile refusée par le système : nouveaux essais automatiques.
+- Retour prédictif (Android 13+) : la touche Retour referme bien un panneau en saisie.
+
+**Corrections**
+- Position : la demande d'autorisation s'affiche enfin (position précise + approximative) ; l'approximative suffit.
+- Appel manqué avec « Répondre » par message : n'est plus affiché comme un appel qui sonne.
+- Power + Volume haut ne déclenche plus de capture d'écran (seul Volume bas + Power).
+- Bulle Volume dépliée : reste affichée tant qu'on règle les sources.
+- Messages : refermer la vue étendue pendant une réponse ne fait plus disparaître le message aussitôt.
+- Règles : les actions des règles déjà vraies ne sont plus rejouées à chaque redémarrage du service.
+- Toucher une notification qui parle de « sortie audio » ouvre son appli ; le sélecteur de sortie est réservé aux notifications du système.
+
+**Performances et batterie**
+- Écran éteint : les fenêtres de Bulle sont mises en pause (aucune image ni collecte de données).
+- Fond liquide de l'île calculé seulement autour des bulles, plus sur toute la fenêtre.
+- Couleurs Material You lues une fois par changement de thème, et un seul observateur « Supprimer les animations » pour toute l'appli.
+- Veille : heure recalculée à la minute (plus à chaque image), pages seules recomposées chaque seconde, capteur de lumière sans recomposition, économie d'énergie suivie sans relevé périodique.
+- Météo : ni localisation ni réseau écran éteint.
+- Égaliseur compact sans allocation par image.
+- APK : 4 dépendances inutilisées retirées, journaux de debug supprimés en release.
+
 ## 0.10.1
 **Veille**
 - Horloge des scènes habillée selon la scène : lave en dégradé lumineux, heure dans une bulle irisée qui flotte, aurore fine qui scintille, horloge qui tangue sur les vagues, chiffres stellaires entourés d'étoiles.
