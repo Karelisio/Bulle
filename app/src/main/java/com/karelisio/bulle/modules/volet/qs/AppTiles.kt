@@ -142,7 +142,17 @@ object AppTiles {
 
     fun clickCommand(packageName: String, className: String): String? {
         if (!NAME.matches(packageName) || !NAME.matches(className)) return null
-        return "cmd statusbar click-tile '$packageName/$className'"
+        val full = "$packageName/$className"
+        // Le volet système enregistre souvent la forme courte (« paquet/.Classe »).
+        val short = if (className.startsWith("$packageName.")) "$packageName/${className.removePrefix(packageName)}" else full
+        // click-tile ne touche que les tuiles présentes dans le volet système : sinon la commande
+        // réussit sans rien faire. La tuile absente y est ajoutée le temps du toucher, puis retirée
+        // (jamais une tuile que l'utilisateur y avait mise).
+        return "t='$full'; " +
+            "if settings get secure sysui_qs_tiles | grep -qF -e 'custom($full)' -e 'custom($short)'; then " +
+            "cmd statusbar click-tile \"${'$'}t\" && echo present; " +
+            "else cmd statusbar add-tile \"${'$'}t\" && sleep 0.6 && cmd statusbar click-tile \"${'$'}t\"; r=${'$'}?; " +
+            "(sleep 2; cmd statusbar remove-tile \"${'$'}t\") >/dev/null 2>&1 & echo added; exit ${'$'}r; fi"
     }
 
     /** Activité de préférences de la tuile (ACTION_QS_TILE_PREFERENCES dans son paquet), ou null. */

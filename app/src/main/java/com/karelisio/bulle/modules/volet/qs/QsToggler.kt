@@ -30,7 +30,11 @@ internal class QsToggler(private val host: VoletHost) {
                 if (ShizukuShell.status() == ShizukuStatus.NEEDS_PERMISSION) host.close()
                 scope.launch {
                     // Échec (refus, Shizuku arrêté…) : repli sur le panneau ou la page système.
-                    if (ShizukuShell.run(context, command) == null) {
+                    val out = ShizukuShell.run(context, command)
+                    if (tile is AppTile) {
+                        com.karelisio.bulle.island.IslandLog.log("Tuile ${tile.id} : click-tile → ${out?.trim() ?: "échec"}")
+                    }
+                    if (out == null) {
                         com.karelisio.bulle.island.IslandLog.log("Tuile ${tile.id} : échec via Shizuku, repli sur la page système")
                         open(tile, ToggleChooser.fallback(tile.direct != null, tile.panelIntent() != null))
                     }

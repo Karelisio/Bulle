@@ -109,10 +109,15 @@ class AppTilesTest {
 
     @Test
     fun clickCommand() {
-        assertEquals(
-            "cmd statusbar click-tile 'com.foo/com.foo.Tile\$Inner'",
-            AppTiles.clickCommand(ComponentName("com.foo", "com.foo.Tile\$Inner")),
-        )
+        val cmd = AppTiles.clickCommand(ComponentName("com.foo", "com.foo.Tile\$Inner"))!!
+        // Composant entre apostrophes (« $ » littéral), formes longue et courte cherchées dans le volet.
+        assertTrue(cmd.startsWith("t='com.foo/com.foo.Tile\$Inner'; "))
+        assertTrue(cmd.contains("custom(com.foo/com.foo.Tile\$Inner)"))
+        assertTrue(cmd.contains("custom(com.foo/.Tile\$Inner)"))
+        // Tuile présente : simple clic ; absente : ajout, clic, puis retrait différé.
+        assertTrue(cmd.contains("then cmd statusbar click-tile"))
+        assertTrue(cmd.contains("else cmd statusbar add-tile"))
+        assertTrue(cmd.contains("cmd statusbar remove-tile"))
         assertNull(AppTiles.clickCommand("com.foo", "x'; reboot; '"))
         assertNull(AppTiles.clickCommand("", "com.foo.Tile"))
         val tile = AppTile(ComponentName("com.foo", "com.foo.Tile"), "Tuile", "Foo", hasOwnIcon = true)
