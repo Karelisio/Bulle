@@ -245,7 +245,7 @@ fun ThickSlider(
     enabled: Boolean,
     fillColor: Color,
     /** Couleur des libellés sur la partie remplie. */
-    onFillColor: Color,
+    onFillColor: Color = Color(0xFF101114),
     highlighted: Boolean,
     accent: Color,
     icon: ImageVector,
