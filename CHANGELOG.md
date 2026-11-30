@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.4
+**Corrections**
+- Sortie audio depuis le Volet : l'île n'est plus masquée à l'ouverture du sélecteur (retour au relais refermé aussitôt). Le fond du sélecteur est dessiné par MagicOS.
+- Tuiles d'applis sur Honor / MagicOS : le système ignore le toucher via Shizuku ; un toucher ouvre donc l'appli de la tuile ou ses réglages.
+
+**Démarrage et fluidité**
+- ML Kit (traduction, scanner QR) initialisé à la première utilisation, plus à chaque démarrage.
+- Profil de référence (Baseline Profile) : le code de l'île et du Volet est compilé à l'avance à l'installation.
+- Halo : longueurs du contour calculées une seule fois.
+
+**Étude**
+- Sélecteur de sortie intégré : à la première ouverture du sélecteur (Shizuku actif), le Journal note ce que le système autorise (lignes « Diagnostic sortie »).
+
 ## 0.10.3
 **Corrections**
 - Sortie audio depuis le Volet : le sélecteur du système n'affiche plus la dernière appli utilisée en fond.
