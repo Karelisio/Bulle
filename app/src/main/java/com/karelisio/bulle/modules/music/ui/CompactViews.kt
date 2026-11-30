@@ -170,6 +170,7 @@ internal fun CompactEqualizer(playing: Boolean, accent: Color, modifier: Modifie
     // Vrai son : inscrit auprès du visualiseur tant que l'égaliseur est affiché.
     val spectrum = rememberRealSpectrum(realSpectrum && !reduceMotion, playing)
     val real = remember { FloatArray(RestHeights.size) }
+    val target = remember { FloatArray(RestHeights.size) }
     val realMix = remember { Animatable(0f) }
     val hasReal by remember(spectrum) { derivedStateOf { spectrum?.value != null } }
     LaunchedEffect(hasReal) {
@@ -184,7 +185,7 @@ internal fun CompactEqualizer(playing: Boolean, accent: Color, modifier: Modifie
                 time.floatValue += dt
                 last = now
                 spectrum?.value?.let { bands ->
-                    val target = SpectrumMath.regroup(bands, real.size)
+                    SpectrumMath.regroupInto(bands, target)
                     for (i in real.indices) real[i] = approach(real[i], target[i], dt, rate = 22f)
                 }
             }

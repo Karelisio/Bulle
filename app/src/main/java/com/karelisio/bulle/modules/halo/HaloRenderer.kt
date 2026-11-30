@@ -312,8 +312,14 @@ private fun DrawScope.comet(o: HaloOutline, head: Float, trail: Float, dir: Floa
 
 /** Trait lumineux complet : lueur + cœur net. */
 private fun DrawScope.line(segs: List<HaloSeg>, color: Color, w: Float, a: Float, glow: Float) {
-    glow(segs, color, w, a, glow)
-    core(segs, lerp(color, Color.White, 0.15f), w, a)
+    if (segs.isEmpty()) return
+    // Un seul chemin pour la lueur et le cœur (au lieu d'un par trait, à chaque image).
+    val path = pathOf(segs)
+    glowPath(path, color, w, a, glow)
+    if (a > 0.001f) {
+        val c = lerp(color, Color.White, 0.15f)
+        drawPath(path, c.copy(alpha = (c.alpha * a).coerceIn(0f, 1f)), style = Stroke(w, cap = StrokeCap.Round))
+    }
 }
 
 private fun DrawScope.core(segs: List<HaloSeg>, color: Color, w: Float, a: Float, cap: StrokeCap = StrokeCap.Round) {
@@ -327,7 +333,11 @@ private fun DrawScope.core(segs: List<HaloSeg>, color: Color, w: Float, a: Float
  */
 private fun DrawScope.glow(segs: List<HaloSeg>, color: Color, w: Float, a: Float, strength: Float) {
     if (segs.isEmpty() || a <= 0.001f || strength <= 0.01f) return
-    val path = pathOf(segs)
+    glowPath(pathOf(segs), color, w, a, strength)
+}
+
+private fun DrawScope.glowPath(path: Path, color: Color, w: Float, a: Float, strength: Float) {
+    if (a <= 0.001f || strength <= 0.01f) return
     drawPath(path, color.copy(alpha = (a * 0.14f * strength).coerceIn(0f, 1f)), style = Stroke(w * (2f + 2.5f * strength), cap = StrokeCap.Round))
     drawPath(path, color.copy(alpha = (a * 0.28f * strength).coerceIn(0f, 1f)), style = Stroke(w * (1.4f + 0.8f * strength), cap = StrokeCap.Round))
 }

@@ -75,15 +75,21 @@ object SpectrumMath {
     }
 
     /** Regroupe [bands] en [count] barres (moyenne de chaque groupe), pour l'égaliseur compact. */
-    fun regroup(bands: FloatArray, count: Int): FloatArray {
-        if (count <= 0 || bands.isEmpty()) return FloatArray(count.coerceAtLeast(0))
-        return FloatArray(count) { g ->
+    fun regroup(bands: FloatArray, count: Int): FloatArray = regroupInto(bands, FloatArray(count.coerceAtLeast(0)))
+
+    /** Comme [regroup], écrit dans [out] (aucune allocation : appelé à chaque image). */
+    fun regroupInto(bands: FloatArray, out: FloatArray): FloatArray {
+        val count = out.size
+        if (count == 0) return out
+        if (bands.isEmpty()) { out.fill(0f); return out }
+        for (g in 0 until count) {
             val lo = g * bands.size / count
             val hi = ((g + 1) * bands.size / count).coerceAtLeast(lo + 1).coerceAtMost(bands.size)
             var sum = 0f
             for (i in lo until hi) sum += bands[i]
-            sum / (hi - lo)
+            out[g] = sum / (hi - lo)
         }
+        return out
     }
 
     /** Capture entièrement nulle (Visualizer muet : sortie déchargée vers le DSP, Bluetooth…). */
