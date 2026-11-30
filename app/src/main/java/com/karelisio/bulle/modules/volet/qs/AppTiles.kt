@@ -49,7 +49,12 @@ class AppTile(
     /** Pas d'état lisible : tuile neutre. */
     override val stateless: Boolean get() = true
 
-    override fun shizukuCommand(enable: Boolean): String? = AppTiles.clickCommand(component)
+    /**
+     * Honor / MagicOS : le volet système ignore `click-tile` (constaté sur l'appareil, tuile présente
+     * ou non) ; le toucher ouvre alors l'appli ou ses réglages, comme sans Shizuku.
+     */
+    override fun shizukuCommand(enable: Boolean): String? =
+        if (AppTiles.clickTileIgnored) null else AppTiles.clickCommand(component)
 
     /** Toucher sans Shizuku (et repli) : préférences de la tuile, sinon l'appli, sinon sa fiche. */
     override fun settingsIntent(context: Context): Intent? =
@@ -83,6 +88,10 @@ object AppTiles {
 
     /** Vrai si l'identifiant sauvegardé désigne une tuile d'appli (composant aplati « paquet/classe »). */
     fun isAppTileId(id: String): Boolean = '/' in id
+
+    /** Surcouche dont le volet système ne réagit pas à `cmd statusbar click-tile`. */
+    val clickTileIgnored: Boolean
+        get() = com.karelisio.bulle.system.OemSettings.family == com.karelisio.bulle.system.OemSettings.Family.HONOR
 
     /**
      * Tuiles des applis installées. La visibilité des paquets est assurée par QUERY_ALL_PACKAGES
