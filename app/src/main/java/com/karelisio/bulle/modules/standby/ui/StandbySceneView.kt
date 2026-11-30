@@ -73,11 +73,21 @@ fun StandbySceneView(settings: SceneSettings, music: MusicContent?, fullScreen: 
     val reduce = rememberReduceMotion()
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
     var powerSave by remember { mutableStateOf(power?.isPowerSaveMode == true) }
-    LaunchedEffect(power) {
-        while (true) {
-            delay(30_000)
-            powerSave = power?.isPowerSaveMode == true
+    // Économie d'énergie suivie par la diffusion système (plutôt qu'un relevé toutes les 30 s).
+    androidx.compose.runtime.DisposableEffect(context, power) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                powerSave = power?.isPowerSaveMode == true
+            }
         }
+        val registered = runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                context, receiver, android.content.IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }.isSuccess
+        powerSave = power?.isPowerSaveMode == true
+        onDispose { if (registered) runCatching { context.unregisterReceiver(receiver) } }
     }
     val interval = SceneLogic.frameIntervalMs(powerSave, s.eco, reduce)
     val colors = sceneColors(context, s.palette, music)
@@ -88,12 +98,19 @@ fun StandbySceneView(settings: SceneSettings, music: MusicContent?, fullScreen: 
     val speed by rememberUpdatedState(s.speed * if (reduce) 0.2f else 1f)
     LaunchedEffect(interval) {
         var last = 0L
+        var labelMinute = -1L
+        var label = morph.current
         while (true) {
             val frame = withFrameMillis { it }
             if (last != 0L) t += (frame - last).coerceIn(0L, max(100L, interval + 50L)) / 1000f * speed
             last = frame
             frameUptime = SystemClock.uptimeMillis()
-            val label = hhmm(System.currentTimeMillis())
+            // Libellé recalculé seulement au changement de minute (pas de Calendar ni de format par image).
+            val wall = System.currentTimeMillis()
+            if (wall / 60_000L != labelMinute) {
+                labelMinute = wall / 60_000L
+                label = hhmm(wall)
+            }
             if (label != morph.current) {
                 morph.previous = morph.current
                 morph.current = label

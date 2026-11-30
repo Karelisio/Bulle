@@ -138,10 +138,11 @@ fun StandbyScreen(
             reveal.animateTo(if (leaving) 0.8f else 1f, if (reduce) tween(200) else spring(dampingRatio = 0.85f, stiffness = 170f))
         }
     }
-    val now = rememberNow(seconds = true)
-    // Anti-marquage OLED : tout le contenu se décale de quelques pixels chaque minute.
+    // Anti-marquage OLED : tout le contenu se décale de quelques pixels chaque minute
+    // (horloge à la minute ici : seules les pages se recomposent chaque seconde).
+    val minuteNow = rememberNow(seconds = false)
     val shiftMax = with(density) { (if (inputs.night) 6.dp else 3.dp).toPx() }
-    val (sx, sy) = StandbyLogic.pixelShift(now, shiftMax)
+    val (sx, sy) = StandbyLogic.pixelShift(minuteNow, shiftMax)
 
     BoxWithConstraints(
         Modifier
@@ -171,7 +172,9 @@ fun StandbyScreen(
         if (!reduce) {
             Canvas(Modifier.fillMaxSize()) {
                 val p = reveal.value
-                if (p >= 0.999f) return@Canvas
+                if (p >= 0.999f) {
+                    return@Canvas
+                }
                 val (r, c) = morph(p)
                 drawRoundRect(
                     Brush.verticalGradient(listOf(Color(0xFF14141A), Color(0xFF0A0A0D)), r.top, r.bottom),
@@ -204,7 +207,7 @@ fun StandbyScreen(
                     }
                 },
         ) {
-            Pages(inputs, now, onClockChange)
+            TickingPages(inputs, onClockChange)
             NotificationCards(inputs)
             EchoOverlay(inputs.echo)
         }
@@ -228,6 +231,11 @@ private val NightFilter by lazy {
         ),
     )
     RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(m)).asComposeRenderEffect()
+}
+
+@Composable
+private fun TickingPages(inputs: StandbyInputs, onClockChange: (StandbyClock) -> Unit) {
+    Pages(inputs, rememberNow(seconds = true), onClockChange)
 }
 
 @Composable
