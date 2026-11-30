@@ -76,8 +76,13 @@ internal fun Flow<IslandContent?>.latestAlive(): Flow<List<IslandContent>> = tra
         return@transformLatest
     }
     emit(listOf(c))
-    val remaining = (c.expiresAt ?: return@transformLatest) - SystemClock.elapsedRealtime()
-    delay(remaining.coerceAtLeast(0) + 250)
+    // Échéance relue après chaque attente : elle peut avoir été prolongée entre-temps
+    // (bulle Volume dépliée pendant qu'on règle les sources).
+    while (true) {
+        val remaining = (c.expiresAt ?: return@transformLatest) - SystemClock.elapsedRealtime()
+        if (remaining <= 0) break
+        delay(remaining + 250)
+    }
     emit(emptyList())
 }
 
