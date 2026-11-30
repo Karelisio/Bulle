@@ -127,7 +127,7 @@ class PermissionController internal constructor(private val context: Context) {
     var granted by mutableStateOf(PermissionChecks.snapshot(context))
         private set
 
-    internal var launch: (String) -> Unit = {}
+    internal var launch: (Array<String>) -> Unit = {}
     internal var shouldShowRationale: (String) -> Boolean = { true }
 
     /** Incrémenté à chaque relecture, pour que les lectures annexes se recomposent. */
@@ -167,7 +167,7 @@ class PermissionController internal constructor(private val context: Context) {
             OemSettings.openSafely(context, OemSettings.appDetailsIntent(context))
         } else {
             PermissionChecks.markRequested(context, key)
-            launch(runtime)
+            launch(PermissionLogic.runtimeRequest(key, Build.VERSION.SDK_INT) ?: arrayOf(runtime))
         }
     }
 }
@@ -177,7 +177,7 @@ fun rememberPermissionController(): PermissionController {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val controller = remember(context) { PermissionController(context) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { controller.refresh() }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { controller.refresh() }
     controller.launch = { launcher.launch(it) }
     controller.shouldShowRationale = { perm -> activity?.shouldShowRequestPermissionRationale(perm) ?: true }
     LifecycleResumeEffect(controller) {

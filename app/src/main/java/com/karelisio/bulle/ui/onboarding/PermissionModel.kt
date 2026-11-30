@@ -113,6 +113,15 @@ object PermissionLogic {
         else -> null
     }
 
+    /**
+     * Autorisations à demander ensemble. Android 12+ ignore une demande de position précise
+     * seule (refus immédiat, sans dialogue) : elle doit être accompagnée de la position approximative.
+     */
+    fun runtimeRequest(key: PermissionKey, sdk: Int): Array<String>? {
+        val main = runtimePermission(key, sdk) ?: return null
+        return if (key == PermissionKey.LOCATION) arrayOf(main, Manifest.permission.ACCESS_COARSE_LOCATION) else arrayOf(main)
+    }
+
     /** Autorisation qu'on ne peut que déclarer faite (« C'est fait »). */
     fun isManual(key: PermissionKey) = key == PermissionKey.RESTRICTED || key == PermissionKey.OEM_LAUNCH ||
         key in magicOsSteps
@@ -151,8 +160,9 @@ object PermissionChecks {
     fun markRequested(context: Context, key: PermissionKey) = prefs(context).edit { putBoolean("asked_${key.name}", true) }
 
     fun isGranted(context: Context, key: PermissionKey): Boolean {
-        PermissionLogic.runtimePermission(key, Build.VERSION.SDK_INT)?.let { perm ->
-            return context.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
+        PermissionLogic.runtimeRequest(key, Build.VERSION.SDK_INT)?.let { perms ->
+            // Position : l'approximative suffit (l'utilisateur peut refuser la précise).
+            return perms.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         }
         return when (key) {
             PermissionKey.RESTRICTED -> PermissionLogic.restrictedSatisfied(
