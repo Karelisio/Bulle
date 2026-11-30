@@ -98,27 +98,47 @@ internal fun MediaSessionCard(host: VoletHost, snap: MediaSnapshot, modifier: Mo
         customActions = customActions,
         output = output,
     )
-    val actions = remember(controller, host) { ControllerActions(host, controller, pkg) }
-    MediaCard(
-        data = data,
-        actions = actions,
-        cornerRadius = host.settings.cornerRadiusDp.dp,
-        compact = host.settings.effectiveCardDensity == VoletCardDensity.COMPACT,
-        modifier = modifier,
-    )
+    // Sélecteur de sortie intégré (Shizuku, lecture locale) : liste sous la carte au lieu du dialogue système.
+    var picker by remember { mutableStateOf(false) }
+    val local = output.kind != OutputKind.CAST
+    val systemSwitcher = { MediaOutput.openSwitcher(host.context, pkg, host::close, host::startActivity) }
+    val onOutput by androidx.compose.runtime.rememberUpdatedState {
+        if (local && AudioRoutes.available()) picker = !picker else systemSwitcher()
+    }
+    val actions = remember(controller, host) { ControllerActions(host, controller) { onOutput() } }
+    androidx.compose.foundation.layout.Column(modifier) {
+        MediaCard(
+            data = data,
+            actions = actions,
+            cornerRadius = host.settings.cornerRadiusDp.dp,
+            compact = host.settings.effectiveCardDensity == VoletCardDensity.COMPACT,
+        )
+        AnimatedVisibility(
+            visible = picker && local,
+            enter = fadeIn() + expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
+            exit = fadeOut() + shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)),
+        ) {
+            OutputPicker(
+                current = output,
+                cornerRadius = host.settings.cornerRadiusDp.dp,
+                onOther = { picker = false; systemSwitcher() },
+                onDone = { picker = false },
+            )
+        }
+    }
 }
 
 /** Commandes reliées au MediaController de la session. */
 private class ControllerActions(
     private val host: VoletHost,
     private val controller: MediaController,
-    private val pkg: String,
+    private val onOutput: () -> Unit,
 ) : MediaCardActions {
     private val controls get() = controller.transportControls
 
     override fun open() {
         if (host.send(controller.sessionActivity)) return
-        host.context.packageManager.getLaunchIntentForPackage(pkg)?.let { host.startActivity(it) }
+        host.context.packageManager.getLaunchIntentForPackage(controller.packageName)?.let { host.startActivity(it) }
     }
 
     override fun play() = runSafely { controls.play() }
@@ -132,7 +152,7 @@ private class ControllerActions(
         controls.sendCustomAction(id, action?.extras)
     }
 
-    override fun output() = MediaOutput.openSwitcher(host.context, pkg, host::close, host::startActivity)
+    override fun output() = onOutput()
 
     // Session détruite entre-temps : la commande est simplement ignorée.
     private inline fun runSafely(block: () -> Unit) {
