@@ -37,6 +37,12 @@ class VoletOpenSmokeTest {
         val connect = IslandAccessibilityService::class.java.getDeclaredMethod("onServiceConnected")
         connect.isAccessible = true
         connect.invoke(service)
+        // L'île et le Volet sont créés après la lecture des réglages (DataStore, hors fil principal).
+        var tries = 0
+        do {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            if (VoletController.current.value == null) Thread.sleep(10)
+        } while (VoletController.current.value == null && ++tries < 200)
         repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
         val volet = VoletController.current.value
         assertNotNull(volet)
