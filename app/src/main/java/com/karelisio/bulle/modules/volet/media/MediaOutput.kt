@@ -15,6 +15,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -123,6 +124,7 @@ object MediaOutput {
      *  3. sinon panneau « Sortie audio » de Paramètres, SystemUI, réglages Bluetooth.
      */
     fun openSwitcher(context: Context, packageName: String, close: () -> Unit, startActivity: (Intent) -> Unit) {
+        diagnoseRouting(context, packageName)
         val shown = showRouterSwitcher(context)
         com.karelisio.bulle.island.IslandLog.log("Sortie audio : MediaRouter2 → $shown")
         if (shown) {
@@ -136,6 +138,36 @@ object MediaOutput {
         }
         openFallback(context, packageName, startActivity)
     }
+
+    @Volatile
+    private var diagnosed = false
+
+    /**
+     * Étude du sélecteur de sortie intégré (une fois par session, Shizuku prêt) : note dans le
+     * Journal ce que le système permet au shell (services de routage, appareils de sortie).
+     */
+    private fun diagnoseRouting(context: Context, packageName: String) {
+        if (diagnosed) return
+        if (com.karelisio.bulle.modules.volet.qs.ShizukuShell.status() != com.karelisio.bulle.modules.volet.qs.ShizukuStatus.READY) return
+        diagnosed = true
+        val app = context.applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            ROUTING_PROBES.forEach { (label, cmd) ->
+                val out = com.karelisio.bulle.modules.volet.qs.ShizukuShell.run(app, cmd.replace("{pkg}", packageName))
+                val text = out?.lineSequence()?.filter { it.isNotBlank() }?.take(12)?.joinToString(" | ")?.take(600) ?: "échec"
+                com.karelisio.bulle.island.IslandLog.log("Diagnostic sortie ($label) : $text")
+            }
+        }
+    }
+
+    /** Commandes de lecture seule (aucun changement de sortie). */
+    private val ROUTING_PROBES = listOf(
+        "media_router" to "cmd media_router help 2>&1; echo exit=${'$'}?",
+        "routes" to "dumpsys media_router 2>&1 | grep -iE 'route|session|{pkg}' | head -40",
+        "audio" to "cmd audio help 2>&1 | head -40",
+        "bt" to "cmd bluetooth_manager help 2>&1 | head -20",
+        "perm" to "dumpsys package com.android.shell 2>/dev/null | grep -iE 'MEDIA_CONTENT_CONTROL|MEDIA_ROUTING_CONTROL|BLUETOOTH_PRIVILEGED|MODIFY_AUDIO_ROUTING' | head",
+    )
 
     /** Depuis l'île (bulles Volume et Média) : [close] replie l'île avant d'ouvrir un écran. */
     fun openFromIsland(context: Context, packageName: String, close: () -> Unit) =

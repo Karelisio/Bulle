@@ -8,12 +8,25 @@ import com.karelisio.bulle.system.Reliability
 
 class BulleApp : Application(), Configuration.Provider {
 
+    companion object {
+        /** Contexte d'application (pour les bibliothèques initialisées à la demande, comme ML Kit). */
+        @Volatile
+        lateinit var appContext: android.content.Context
+            private set
+
+        /** ML Kit (traduction, détection de langue, scanner QR) : initialisé à la première utilisation. */
+        fun ensureMlKit(context: android.content.Context = appContext) {
+            com.google.mlkit.common.sdkinternal.MlKitContext.initializeIfNeeded(context.applicationContext)
+        }
+    }
+
     // WorkManager initialisé à la demande (initialiseur App Startup retiré du manifeste).
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()
+        appContext = this
         com.karelisio.bulle.system.CrashLog.install(this)
         com.karelisio.bulle.island.IslandLog.attach(this)
         Modules.registerAll()

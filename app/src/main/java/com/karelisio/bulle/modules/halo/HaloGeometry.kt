@@ -37,7 +37,8 @@ sealed interface HaloSeg {
     fun pointAt(d: Float): Pair<Float, Float>
 
     data class Line(val x0: Float, val y0: Float, val x1: Float, val y1: Float) : HaloSeg {
-        override val length: Float get() = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
+        // Calculée une fois (lue des dizaines de fois par image pendant l'animation).
+        override val length: Float = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
         override fun pointAt(d: Float): Pair<Float, Float> {
             val t = if (length <= 0f) 0f else (d / length).coerceIn(0f, 1f)
             return (x0 + (x1 - x0) * t) to (y0 + (y1 - y0) * t)
@@ -45,7 +46,7 @@ sealed interface HaloSeg {
     }
 
     data class Arc(val cx: Float, val cy: Float, val r: Float, val startDeg: Float, val sweepDeg: Float) : HaloSeg {
-        override val length: Float get() = (abs(sweepDeg) / 360f * 2f * PI.toFloat() * r)
+        override val length: Float = (abs(sweepDeg) / 360f * 2f * PI.toFloat() * r)
         override fun pointAt(d: Float): Pair<Float, Float> {
             val t = if (length <= 0f) 0f else (d / length).coerceIn(0f, 1f)
             val a = Math.toRadians((startDeg + sweepDeg * t).toDouble())

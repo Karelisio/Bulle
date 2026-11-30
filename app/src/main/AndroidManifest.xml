@@ -389,6 +389,12 @@
                 tools:node="remove" />
         </provider>
 
+        <!-- ML Kit initialisé à la demande (traduction, scanner QR) au lieu de chaque démarrage du processus. -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
+
         <!-- Shizuku (facultatif) : reçoit le binder de Shizuku pour les bascules système du Volet. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

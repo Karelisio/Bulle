@@ -1,0 +1,14 @@
+# Profil de référence (Baseline Profile) : code de Bulle compilé à l'avance par ART à l'installation
+# (via androidx.profileinstaller), pour un démarrage et des premières animations plus fluides.
+# Chemins chauds : service de l'île, overlays, Volet, réglages, thème et composants partagés.
+HSPLcom/karelisio/bulle/BulleApp;->**(**)**
+HSPLcom/karelisio/bulle/island/**;->**(**)**
+HSPLcom/karelisio/bulle/core/**;->**(**)**
+HSPLcom/karelisio/bulle/notifications/**;->**(**)**
+HSPLcom/karelisio/bulle/modules/volet/**;->**(**)**
+HSPLcom/karelisio/bulle/modules/music/**;->**(**)**
+HSPLcom/karelisio/bulle/ui/theme/**;->**(**)**
+HSPLcom/karelisio/bulle/ui/components/**;->**(**)**
+Lcom/karelisio/bulle/island/**;
+Lcom/karelisio/bulle/core/**;
+Lcom/karelisio/bulle/modules/volet/**;
