@@ -387,7 +387,8 @@ private fun QsTileView(
     val flash = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val bitmap = remember(tile, context) { tile.loadIcon(context, with(density) { 44.dp.roundToPx() }) }
+    val iconPx = with(density) { 44.dp.roundToPx() }
+    val bitmap = com.karelisio.bulle.ui.components.rememberCachedBitmap("qs:${tile.id}:$iconPx") { tile.loadIcon(context, iconPx) }
     val shizuku = remember(tile) { if (appTile != null) ShizukuShell.status() else ShizukuStatus.UNAVAILABLE }
 
     val label = tile.labelText ?: stringResource(tile.label)
