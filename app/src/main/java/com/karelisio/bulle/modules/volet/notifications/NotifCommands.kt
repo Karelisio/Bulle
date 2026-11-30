@@ -58,8 +58,24 @@ object NotifCommands {
     )
 
     /** « Changement de périphérique audio » (système) : texte reconnu, sans intention propre utile. */
-    internal fun isAudioOutputNotice(item: NotifItem): Boolean = isAudioOutputPackage(item.packageName) || isAudioOutputText(
-        listOfNotNull(item.title, item.text, item.subText, item.bigText).plus(item.lines).joinToString(" "),
+    internal fun isAudioOutputNotice(item: NotifItem): Boolean = isAudioOutputPackage(item.packageName) ||
+        (isSystemPackage(item.packageName) && isAudioOutputText(
+            listOfNotNull(item.title, item.text, item.subText, item.bigText).plus(item.lines).joinToString(" "),
+        ))
+
+    /**
+     * Système, Bluetooth ou surcouche du constructeur : seules ces notifications peuvent annoncer
+     * un changement de sortie audio. Un message ou un article qui parle de « sortie audio »
+     * s'ouvre normalement dans son appli.
+     */
+    internal fun isSystemPackage(packageName: String): Boolean =
+        packageName == "android" || SYSTEM_PREFIXES.any { packageName.startsWith(it) }
+
+    private val SYSTEM_PREFIXES = listOf(
+        "com.android.", "com.google.android.bluetooth", "com.google.android.systemui",
+        "com.hihonor.", "com.huawei.", "com.miui.", "com.xiaomi.", "com.samsung.", "com.sec.",
+        "com.oplus.", "com.coloros.", "com.heytap.", "com.oneplus.", "com.vivo.", "com.motorola.",
+        "com.nothing.", "com.asus.", "com.sonymobile.",
     )
 
     /**
