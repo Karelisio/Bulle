@@ -46,6 +46,20 @@ class CallParserTest {
     }
 
     @Test
+    fun replyByMessageIsNotAnswer() {
+        // Appel manqué avec « Répondre » par message (saisie) : ce n'est pas un appel qui sonne.
+        val reply = Notification.Action.Builder(null, "Répondre", intent(9))
+            .addRemoteInput(android.app.RemoteInput.Builder("text").setLabel("Message").build())
+            .build()
+        val n = builder().setCategory(Notification.CATEGORY_CALL)
+            .setContentTitle("Appel manqué").setContentText("Alice Martin")
+            .addAction(reply).build()
+        val c = CallParser.parse("k", "com.dialer", n)
+        assertNull(c?.answerIntent)
+        assertTrue(c?.state != CallState.INCOMING)
+    }
+
+    @Test
     fun callStyleOngoing() {
         val hangUp = intent(3)
         val start = System.currentTimeMillis() - 42_000
