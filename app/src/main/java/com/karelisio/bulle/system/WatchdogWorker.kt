@@ -20,11 +20,13 @@ class WatchdogWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val enabled = Reliability.isAccessibilityEnabled(ctx)
         var repaired = false
         when {
+            // Tout est coupé dans Bulle : on respecte un service décoché volontairement.
+            !enabled && !Reliability.serviceWanted(ctx) -> Unit
             // Coupé par le système : on le recoche (si WRITE_SECURE_SETTINGS).
             !enabled -> repaired = Reliability.reenableAccessibility(ctx)
             // Coché mais pas relié : on force une reliaison.
             !IslandAccessibilityService.running.value && processAge >= STARTUP_GRACE_MS ->
-                repaired = Reliability.reenableAccessibility(ctx, forceRebind = true)
+                repaired = Reliability.reenableAccessibilityAwait(ctx, forceRebind = true)
         }
         // Accès aux notifications accordé mais listener non relié : on demande une reliaison.
         if (NotificationRepository.isAccessGranted(ctx) && !NotificationRepository.connected.value) {

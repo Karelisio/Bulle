@@ -24,7 +24,7 @@ class ReenableReceiver : BroadcastReceiver() {
                 if (!Reliability.canWriteSecureSettings(app) && ShizukuShell.status() == ShizukuStatus.READY) {
                     ShizukuShell.run(app, "pm grant ${app.packageName} android.permission.WRITE_SECURE_SETTINGS")
                 }
-                val ok = Reliability.reenableAccessibility(app, forceRebind = true)
+                val ok = Reliability.reenableAccessibilityAwait(app, forceRebind = true)
                 IslandLog.log("Réactivation depuis la notification : " + if (ok) "réussie" else "refusée")
                 if (ok) app.getSystemService(NotificationManager::class.java)?.cancel(intent.getIntExtra(EXTRA_ID, 0))
             } finally {

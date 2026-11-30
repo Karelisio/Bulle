@@ -20,6 +20,11 @@ class BulleNotificationListener : NotificationListenerService() {
         NotificationRepository.listener = null
         NotificationRepository.onDisconnected()
         super.onListenerDisconnected()
+        // Délié par le système ou la surcouche (MagicOS) alors que l'accès est toujours accordé :
+        // on redemande la liaison tout de suite au lieu d'attendre la surveillance (15 min).
+        if (NotificationRepository.isAccessGranted(this)) {
+            runCatching { requestRebind(NotificationRepository.component(this)) }
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {

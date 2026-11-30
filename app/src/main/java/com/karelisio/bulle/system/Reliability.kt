@@ -69,6 +69,46 @@ object Reliability {
         }
     }
 
+    /**
+     * Comme [reenableAccessibility], mais attend la seconde écriture de la reliaison forcée :
+     * l'appelant (receiver en goAsync, worker) ne rend la main qu'une fois le service recoché.
+     * Sinon, un processus gelé ou tué pendant le délai laissait l'accessibilité décochée.
+     */
+    suspend fun reenableAccessibilityAwait(context: Context, forceRebind: Boolean = false): Boolean {
+        if (!forceRebind) return reenableAccessibility(context)
+        if (!canWriteSecureSettings(context)) return false
+        return try {
+            val cr = context.contentResolver
+            val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            val me = accessibilityComponent(context)
+            val others = Settings.Secure.getString(cr, key).orEmpty()
+                .split(':')
+                .filter { it.isNotBlank() && ComponentName.unflattenFromString(it) != me }
+            Settings.Secure.putString(cr, key, others.joinToString(":"))
+            try {
+                kotlinx.coroutines.delay(REBIND_DELAY_MS)
+            } finally {
+                // Même annulé, on remet le service : ne jamais le laisser décoché.
+                Settings.Secure.putString(cr, key, (others + me.flattenToString()).joinToString(":"))
+                Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            }
+            true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Réactivation refusée", e)
+            false
+        }
+    }
+
+    /**
+     * Un module de Bulle a-t-il besoin du service d'accessibilité ? Sinon (tout coupé dans Bulle),
+     * la surveillance ne le recoche pas : l'utilisateur l'a peut-être décoché volontairement.
+     */
+    suspend fun serviceWanted(context: Context): Boolean {
+        val s = runCatching { com.karelisio.bulle.core.settings.SettingsRepository.current(context) }.getOrNull()
+            ?: return true
+        return s.islandEnabled || s.volet.enabled || s.halo.enabled || s.edges.enabled || s.standby.enabled
+    }
+
     /** Démarre le service de maintien et programme la surveillance. Idempotent. */
     fun ensureRunning(context: Context) {
         KeepAliveService.start(context)
