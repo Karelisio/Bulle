@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.5
+**Volet : sélecteur de sortie intégré**
+- Avec Shizuku, le bouton de sortie audio de la carte média ouvre une liste en Material You sous la carte : téléphone, casque, Bluetooth, USB. L'appareil actuel est coché, un toucher y envoie le son des médias.
+- « Autres appareils… » ouvre le sélecteur du système (Cast, appairage). Sans Shizuku, le sélecteur du système reste utilisé.
+- Un appareil branché ou connecté ensuite reprend le son, comme le ferait le système.
+
+**Volume**
+- Mixeur en Material You : source des touches en couleur principale, autres sources en couleur secondaire, assorties au fond d'écran.
+
+**Corrections**
+- L'île n'est plus masquée (« plein écran ») pendant que le sélecteur de sortie du système est ouvert.
+
 ## 0.10.4
 **Corrections**
 - Sortie audio depuis le Volet : l'île n'est plus masquée à l'ouverture du sélecteur (retour au relais refermé aussitôt). Le fond du sélecteur est dessiné par MagicOS.
