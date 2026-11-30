@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.3
+**Corrections**
+- Sortie audio depuis le Volet : le sélecteur du système n'affiche plus la dernière appli utilisée en fond.
+- Tuiles d'applis du Volet (avec Shizuku) : un toucher bascule bien la tuile, même si elle n'est pas dans le volet du système (ajoutée le temps du toucher, puis retirée).
+
+**Fiabilité**
+- Journal : la raison des arrêts précédents de Bulle est notée au démarrage (tué par le système ou la surcouche, manque de mémoire, appli figée, plantage).
+
+**Performances**
+- Volet : icônes des tuiles et des applis chargées hors du fil principal et gardées en cache (ouverture plus fluide).
+- Veille, scène Bulles : plus de dégradé recréé pour chaque bulle à chaque image.
+
 ## 0.10.2
 **Fiabilité**
 - Une erreur dans un module ne fait plus planter toute l'appli (île, Volet, notifications) : elle est notée dans le Journal.
