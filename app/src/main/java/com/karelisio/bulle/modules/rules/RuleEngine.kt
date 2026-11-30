@@ -29,6 +29,7 @@ class RuleEngine(
     fun start() {
         if (job != null) return
         sources.start()
+        val startedAt = android.os.SystemClock.elapsedRealtime()
         job = scope.launch {
             combine(rules, sources.world, ForegroundApp.packageName) { r, w, fg -> r to w.copy(foregroundPackage = fg) }
                 .collect { (r, w) ->
@@ -37,7 +38,14 @@ class RuleEngine(
                     FocusMode.setRuleRequest(effects.focus)
                     // Front montant : lancer les actions des règles qui viennent de s'activer.
                     val (nowActive, runs) = RuleLogic.risingRuns(r, activeIds, w)
-                    runs.forEach(onRun)
+                    // Au démarrage (service relié, mise à jour de l'appli) les règles déjà vraies ne
+                    // sont pas des fronts montants : on relève leur état sans rejouer leurs actions,
+                    // le temps que les sources (Wi-Fi, casque, lieu…) donnent leur vrai état.
+                    if (RuleLogic.isStartupSettling(android.os.SystemClock.elapsedRealtime() - startedAt)) {
+                        if (runs.isNotEmpty()) com.karelisio.bulle.island.IslandLog.log("Règles : ${runs.size} action(s) ignorée(s) au démarrage")
+                    } else {
+                        runs.forEach(onRun)
+                    }
                     activeIds = nowActive
                 }
         }
