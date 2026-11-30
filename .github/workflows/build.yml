@@ -69,6 +69,9 @@ jobs:
       - name: Tests (lancement de l'appli)
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      - name: Lint (échoue sur erreur)
+        run: ./gradlew --no-daemon lintDebug
+
       - name: Build APK release
         env:
           BULLE_KEYSTORE_PASSWORD: ${{ secrets.BULLE_KEYSTORE_PASSWORD }}
