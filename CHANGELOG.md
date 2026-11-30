@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.6
+**Île : sélecteur de sortie intégré**
+- Le bouton de sortie audio des bulles Volume et Média ouvre la liste Material You (téléphone, casque, Bluetooth, USB) directement dans l'île, comme dans le Volet. Sans Shizuku, le sélecteur du système reste utilisé.
+
 ## 0.10.5
 **Volet : sélecteur de sortie intégré**
 - Avec Shizuku, le bouton de sortie audio de la carte média ouvre une liste en Material You sous la carte : téléphone, casque, Bluetooth, USB. L'appareil actuel est coché, un toucher y envoie le son des médias.

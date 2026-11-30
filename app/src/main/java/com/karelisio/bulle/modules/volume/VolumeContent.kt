@@ -38,6 +38,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +105,8 @@ data class VolumeContent(
         }
         // Sortie courante, suivie en direct (casque branché, enceinte connectée…).
         val output by remember(context) { MediaOutput.observe(context) }.collectAsState(remember { MediaOutput.current(context) })
+        // Sélecteur de sortie intégré (Shizuku) : liste dans la bulle au lieu du dialogue système.
+        var picker by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
@@ -123,7 +127,14 @@ data class VolumeContent(
                     icon = outputIcon(output.kind),
                     container = MaterialTheme.colorScheme.secondaryContainer,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    onClick = { VolumeKeys.openOutputSwitcher(context, host::collapse) },
+                    onClick = {
+                        if (com.karelisio.bulle.modules.volet.media.AudioRoutes.available()) {
+                            VolumeKeys.keepAlive(force = true)
+                            picker = !picker
+                        } else {
+                            VolumeKeys.openOutputSwitcher(context, host::collapse)
+                        }
+                    },
                     onLongClick = { com.karelisio.bulle.modules.volet.media.openBluetoothSettings(context, host::collapse) },
                 )
             }
@@ -136,6 +147,14 @@ data class VolumeContent(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.End),
             )
+            androidx.compose.animation.AnimatedVisibility(picker) {
+                com.karelisio.bulle.modules.volet.media.OutputPicker(
+                    current = output,
+                    cornerRadius = 24.dp,
+                    onOther = { picker = false; VolumeKeys.openOutputSwitcher(context, host::collapse) },
+                    onDone = { picker = false; VolumeKeys.keepAlive(force = true) },
+                )
+            }
             // Toutes les sources ; la ligne du flux des touches est mise en évidence.
             VolumeMixerList(
                 context = context,

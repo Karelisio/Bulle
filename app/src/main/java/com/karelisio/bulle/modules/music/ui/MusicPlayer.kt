@@ -141,6 +141,7 @@ internal fun MusicPlayer(content: MusicContent, host: IslandHost) {
     // File d'attente du lecteur et onglet choisi (Paroles par défaut).
     val queue = rememberQueueState(content.controller)
     var queueTab by remember(content.track.packageName) { mutableStateOf(false) }
+    var outputPicker by remember { mutableStateOf(false) }
 
     fun now() = SystemClock.elapsedRealtime()
     fun setPlaying(play: Boolean) {
@@ -182,12 +183,27 @@ internal fun MusicPlayer(content: MusicContent, host: IslandHost) {
             outputIcon = outputIcon(output.kind),
             onOutput = {
                 com.karelisio.bulle.island.IslandLog.log("Sortie audio : bouton de la bulle Média")
-                com.karelisio.bulle.modules.volet.media.MediaOutput.openFromIsland(host.context, content.track.packageName, host::collapse)
+                // Sélecteur de sortie intégré (Shizuku) : liste dans la bulle au lieu du dialogue système.
+                if (com.karelisio.bulle.modules.volet.media.AudioRoutes.available()) outputPicker = !outputPicker
+                else com.karelisio.bulle.modules.volet.media.MediaOutput.openFromIsland(host.context, content.track.packageName, host::collapse)
             },
             onOutputLongPress = { com.karelisio.bulle.modules.volet.media.openBluetoothSettings(host.context, host::collapse) },
         ) {
             content.openPlayer(host.context)
             host.collapse()
+        }
+        AnimatedVisibility(outputPicker) {
+            val routeOutput by remember(appContext) { com.karelisio.bulle.modules.volet.media.MediaOutput.observe(appContext) }
+                .collectAsState(com.karelisio.bulle.modules.volet.media.MediaOutput.current(appContext))
+            com.karelisio.bulle.modules.volet.media.OutputPicker(
+                current = routeOutput,
+                cornerRadius = 24.dp,
+                onOther = {
+                    outputPicker = false
+                    com.karelisio.bulle.modules.volet.media.MediaOutput.openFromIsland(host.context, content.track.packageName, host::collapse)
+                },
+                onDone = { outputPicker = false },
+            )
         }
 
         // En mode paroles, le reste du lecteur se replie pour laisser la place au texte.
