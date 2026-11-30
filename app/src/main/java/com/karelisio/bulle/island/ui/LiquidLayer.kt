@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 
@@ -105,7 +107,26 @@ private class LiquidShader {
         shader.setFloatUniform("fillColor", g.fill.red, g.fill.green, g.fill.blue, g.fill.alpha)
         shader.setFloatUniform("outlineColor", g.outline.red, g.outline.green, g.outline.blue, g.outline.alpha)
         shader.setFloatUniform("outlineWidth", g.outlineWidth)
-        drawRect(brush)
+        if (g.alpha <= 0f) return
+        // Le shader ne couvre que la zone des bulles : l'union douce ne déborde pas de plus de
+        // smoothK / 4 (+ anticrénelage). Évite d'évaluer le champ de distance sur toute la fenêtre.
+        val pad = smoothK * 0.25f + 2f
+        var left = g.mainCenterX - g.mainHalfW
+        var top = g.mainCenterY - g.mainHalfH
+        var right = g.mainCenterX + g.mainHalfW
+        var bottom = g.mainCenterY + g.mainHalfH
+        if (g.secRadius > 0.5f) {
+            left = minOf(left, g.secCenterX - g.secRadius)
+            top = minOf(top, g.secCenterY - g.secRadius)
+            right = maxOf(right, g.secCenterX + g.secRadius)
+            bottom = maxOf(bottom, g.secCenterY + g.secRadius)
+        }
+        left = (left - pad).coerceAtLeast(0f)
+        top = (top - pad).coerceAtLeast(0f)
+        right = (right + pad).coerceAtMost(size.width)
+        bottom = (bottom + pad).coerceAtMost(size.height)
+        if (right <= left || bottom <= top) return
+        drawRect(brush, topLeft = Offset(left, top), size = Size(right - left, bottom - top))
     }
 }
 
