@@ -91,22 +91,46 @@ object AudioRoutes {
         return true
     }
 
+    /**
+     * Sorties vraiment nouvelles parmi [added] (logique pure, testée) : Android appelle aussi
+     * onAudioDevicesAdded à l'enregistrement, avec les appareils déjà connectés ([known]).
+     */
+    fun newOutputs(added: List<Pair<Int, Int>>, known: Set<Int>): List<Int> =
+        added.filter { (id, type) -> type in supported && type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && id !in known }
+            .map { it.first }
+
+    @Volatile
+    private var resetting = false
+
     /** Nouvel appareil branché ou connecté : il reprend le son, comme le ferait le système. */
     private fun watch(context: Context) {
         if (watching != null) return
         val am = context.getSystemService(AudioManager::class.java) ?: return
+        val known = runCatching { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }.getOrNull().orEmpty()
+            .mapTo(HashSet()) { it.id }
         val callback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                if (addedDevices.orEmpty().none { it.isSink && it.type in supported && it.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }) return
-                if (preferred == null) return
+                val sinks = addedDevices.orEmpty().filter { it.isSink }
+                val fresh = newOutputs(sinks.map { it.id to it.type }, known)
+                sinks.forEach { known += it.id }
+                if (fresh.isEmpty() || preferred == null || resetting) return
+                resetting = true
                 scope.launch {
-                    if (ShizukuShell.run(context, "${AudioRouteShell.PREFIX} clear") != null) {
-                        IslandLog.log("Sortie audio intégrée : nouvel appareil, choix rendu au système")
-                        preferred = null
-                        unwatch(context)
-                        MediaOutput.refresh(context)
+                    try {
+                        if (ShizukuShell.run(context, "${AudioRouteShell.PREFIX} clear") != null) {
+                            IslandLog.log("Sortie audio intégrée : nouvel appareil, choix rendu au système")
+                            preferred = null
+                            unwatch(context)
+                            MediaOutput.refresh(context)
+                        }
+                    } finally {
+                        resetting = false
                     }
                 }
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                removedDevices.orEmpty().forEach { known -= it.id }
             }
         }
         watching = callback

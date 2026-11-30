@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.7
+**Correction**
+- Sélecteur de sortie intégré : choisir « Ce téléphone » avec des écouteurs connectés ne repasse plus aussitôt sur les écouteurs. Seul un appareil réellement branché ou connecté ensuite reprend le son.
+
 ## 0.10.6
 **Île : sélecteur de sortie intégré**
 - Le bouton de sortie audio des bulles Volume et Média ouvre la liste Material You (téléphone, casque, Bluetooth, USB) directement dans l'île, comme dans le Volet. Sans Shizuku, le sélecteur du système reste utilisé.
