@@ -15,11 +15,6 @@ import com.karelisio.bulle.island.IslandLog
 class OutputSwitchActivity : Activity() {
 
     private var done = false
-    /** Le sélecteur du système est affiché par-dessus : la fenêtre a perdu le focus. */
-    private var switcherShown = false
-    private var lostFocus = false
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val safety = Runnable { close() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,37 +28,7 @@ class OutputSwitchActivity : Activity() {
         val pkg = intent.getStringExtra(EXTRA_PACKAGE) ?: packageName
         val shown = MediaOutput.showRouterSwitcher(this)
         IslandLog.log("Sortie audio : MediaRouter2 (premier plan) → $shown")
-        if (!shown) {
-            MediaOutput.openFallback(this, pkg) { startActivity(it) }
-            close()
-            return
-        }
-        // Le relais reste ouvert (transparent) derrière le sélecteur : fermé pendant son ouverture,
-        // il faisait apparaître dans le fond du dialogue la dernière appli utilisée au lieu de l'écran.
-        switcherShown = true
-        handler.postDelayed(safety, SAFETY_MS)
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (!switcherShown) return
-        if (!hasFocus) lostFocus = true else if (lostFocus) close() // sélecteur refermé
-    }
-
-    override fun onStop() {
-        super.onStop()
-        // Accueil, autre appli ou écran éteint : rien ne doit rester derrière.
-        if (switcherShown) close()
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacks(safety)
-        super.onDestroy()
-    }
-
-    private fun close() {
-        if (isFinishing) return
-        handler.removeCallbacks(safety)
+        if (!shown) MediaOutput.openFallback(this, pkg) { startActivity(it) }
         finish()
         overridePendingTransitionCompat()
     }
@@ -73,7 +38,6 @@ class OutputSwitchActivity : Activity() {
 
     companion object {
         const val EXTRA_PACKAGE = "package"
-        private const val SAFETY_MS = 60_000L
 
         fun intent(context: Context, packageName: String): Intent =
             Intent(context, OutputSwitchActivity::class.java)
