@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
@@ -104,12 +105,16 @@ internal fun DrawScope.drawBubbles(f: SceneFrame) {
         val c = Offset(x, y)
         val tint = f.color(i)
         if (pop == null) {
-            drawCircle(Brush.radialGradient(listOf(Color.Transparent, tint.copy(alpha = 0.16f)), c, r), r, c)
-            val iris = listOf(tint, Color(0xFFFFFFFF), f.color(i + 1), f.color(i + 2), tint)
-            drawCircle(
-                Brush.sweepGradient(iris.map { it.copy(alpha = 0.75f) }, c),
-                r, c, style = Stroke(1.6f * dp),
-            )
+            // Dégradés d'une bulle unité (centre 0, rayon 1) mis en cache par couleurs, puis placés
+            // par translation + échelle : aucun shader créé à chaque image (jusqu'à 40 bulles).
+            val (fill, iris) = BubbleBrushes.get(tint, f.color(i + 1), f.color(i + 2))
+            withTransform({
+                translate(x, y)
+                scale(r, r, Offset.Zero)
+            }) {
+                drawCircle(fill, 1f, Offset.Zero)
+                drawCircle(iris, 1f, Offset.Zero, style = Stroke(1.6f * dp / r))
+            }
             // Reflet en haut à gauche.
             drawArc(
                 Color.White.copy(alpha = 0.55f), 195f, 55f, false,
@@ -283,4 +288,21 @@ internal fun DrawScope.drawPulse(f: SceneFrame) {
     val p = 1f - f.pulse
     drawCircle(Brush.radialGradient(listOf(f.pulseColor.copy(alpha = 0.35f * f.pulse), Color.Transparent), c, far * 0.6f), far * 0.6f, c)
     drawCircle(f.pulseColor.copy(alpha = 0.6f * f.pulse), far * (0.1f + 0.9f * p), c, style = Stroke(3f * density * f.pulse + 0.5f))
+}
+
+/** Dégradés des bulles de savon, par trio de couleurs (la palette change rarement). */
+private object BubbleBrushes {
+    private val cache = HashMap<Long, Pair<Brush, Brush>>()
+
+    fun get(tint: Color, c1: Color, c2: Color): Pair<Brush, Brush> {
+        val key = (tint.value.toLong() * 31 + c1.value.toLong()) * 31 + c2.value.toLong()
+        cache[key]?.let { return it }
+        if (cache.size > 128) cache.clear()
+        val fill = Brush.radialGradient(listOf(Color.Transparent, tint.copy(alpha = 0.16f)), Offset.Zero, 1f)
+        val iris = Brush.sweepGradient(
+            listOf(tint, Color(0xFFFFFFFF), c1, c2, tint).map { it.copy(alpha = 0.75f) },
+            Offset.Zero,
+        )
+        return (fill to iris).also { cache[key] = it }
+    }
 }

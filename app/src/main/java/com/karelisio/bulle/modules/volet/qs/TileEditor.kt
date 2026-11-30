@@ -221,7 +221,7 @@ private fun AppTilesSection(apps: List<AppTile>?, available: List<AppTile>, corn
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
             pair.forEach { tile ->
                 key(tile.id) {
-                    val bitmap = remember(tile) { tile.loadIcon(context, iconPx) }
+                    val bitmap = com.karelisio.bulle.ui.components.rememberCachedBitmap("qs:${tile.id}:$iconPx") { tile.loadIcon(context, iconPx) }
                     EditTile(
                         icon = tile.icon,
                         label = tile.title,
@@ -299,7 +299,8 @@ private fun ReorderableTileGrid(
                         if (reduce) snap() else spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
                         label = "lift",
                     )
-                    val bitmap = remember(tile) { tile.loadIcon(context, with(density) { 40.dp.roundToPx() }) }
+                    val editPx = with(density) { 40.dp.roundToPx() }
+                    val bitmap = com.karelisio.bulle.ui.components.rememberCachedBitmap("qs:${tile.id}:$editPx") { tile.loadIcon(context, editPx) }
                     EditTile(
                         icon = tile.icon,
                         label = tile.labelText ?: stringResource(tile.label),

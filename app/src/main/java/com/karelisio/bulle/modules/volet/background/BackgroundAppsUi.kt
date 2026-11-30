@@ -138,8 +138,8 @@ fun BackgroundAppsPanel(host: VoletHost, apps: List<BackgroundApp>, visible: Boo
             )
             apps.forEach { app ->
                 val label = remember(app.packageName) { LiveModule.appLabel(context, app.packageName) ?: app.packageName }
-                val icon = remember(app.packageName) {
-                    runCatching { context.packageManager.getApplicationIcon(app.packageName).toBitmap(64, 64).asImageBitmap() }.getOrNull()
+                val icon = com.karelisio.bulle.ui.components.rememberCachedBitmap("app:${app.packageName}:64") {
+                    context.packageManager.getApplicationIcon(app.packageName).toBitmap(64, 64).asImageBitmap()
                 }
                 Row(
                     Modifier
