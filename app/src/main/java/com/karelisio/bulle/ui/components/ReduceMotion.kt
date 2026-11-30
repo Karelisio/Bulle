@@ -18,7 +18,7 @@ fun isReduceMotion(context: Context): Boolean = SystemAccessibility.reduceMotion
 @Composable
 fun rememberReduceMotion(): Boolean {
     val context = LocalContext.current
-    val flow = remember(context) { SystemAccessibility.reduceMotionFlow(context) }
-    val reduce by flow.collectAsState(initial = remember(context) { isReduceMotion(context) })
+    val flow = remember(context) { SystemAccessibility.reduceMotionState(context) }
+    val reduce by flow.collectAsState()
     return reduce
 }

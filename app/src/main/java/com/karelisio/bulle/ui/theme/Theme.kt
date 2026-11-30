@@ -55,11 +55,16 @@ private val IrisDark = darkColorScheme(
 @Composable
 fun bulleColorScheme(dark: Boolean = isSystemInDarkTheme(), dynamic: Boolean = true): ColorScheme {
     val context = LocalContext.current
-    return when {
-        dynamic && dark -> dynamicDarkColorScheme(context)
-        dynamic -> dynamicLightColorScheme(context)
-        dark -> IrisDark
-        else -> IrisLight
+    // Couleurs dynamiques lues une fois par configuration (changement de fond d'écran ou de
+    // thème = nouvelle configuration), pas à chaque recomposition (une quarantaine de getColor).
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    return remember(context, configuration, dark, dynamic) {
+        when {
+            dynamic && dark -> dynamicDarkColorScheme(context)
+            dynamic -> dynamicLightColorScheme(context)
+            dark -> IrisDark
+            else -> IrisLight
+        }
     }
 }
 
