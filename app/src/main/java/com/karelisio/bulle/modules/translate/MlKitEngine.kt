@@ -25,8 +25,9 @@ private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont 
  * sont téléchargés, à la demande. L'identification de la langue est embarquée.
  */
 object MlKitEngine : TranslationEngine {
-    private val models by lazy { RemoteModelManager.getInstance() }
+    private val models by lazy { com.karelisio.bulle.BulleApp.ensureMlKit(); RemoteModelManager.getInstance() }
     private val identifier by lazy {
+        com.karelisio.bulle.BulleApp.ensureMlKit()
         LanguageIdentification.getClient(LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.4f).build())
     }
 
@@ -56,6 +57,7 @@ object MlKitEngine : TranslationEngine {
         // L'anglais (pivot de ML Kit) est toujours présent sur l'appareil.
         val missing = listOf(source, target).filter { it != TranslateLanguage.ENGLISH && it !in have }
         if (missing.isNotEmpty()) throw MissingModelException(missing)
+        com.karelisio.bulle.BulleApp.ensureMlKit()
         val client = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
         return try {
             client.translate(text).await()
