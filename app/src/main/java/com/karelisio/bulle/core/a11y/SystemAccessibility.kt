@@ -12,7 +12,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +40,27 @@ object SystemAccessibility {
         runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
+
+    /** Flux partagé et contexte d'application auquel il est lié (recréé si l'application change). */
+    @Volatile
+    private var reduceMotionShared: Pair<Context, StateFlow<Boolean>>? = null
+
+    /**
+     * « Supprimer les animations » partagé par tout le processus : un seul observateur système,
+     * quel que soit le nombre de composables qui le lisent (cartes, cascades…).
+     * L'observateur est coupé 5 s après le dernier abonné.
+     */
+    fun reduceMotionState(context: Context): StateFlow<Boolean> {
+        val app = context.applicationContext
+        reduceMotionShared?.takeIf { it.first === app }?.let { return it.second }
+        return synchronized(this) {
+            reduceMotionShared?.takeIf { it.first === app }?.second ?: reduceMotionFlow(app).stateIn(
+                CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+                SharingStarted.WhileSubscribed(5_000),
+                reduceMotion(app),
+            ).also { reduceMotionShared = app to it }
+        }
+    }
 
     /** Suit « Texte à contraste élevé ». */
     fun highContrastTextFlow(context: Context): Flow<Boolean> =

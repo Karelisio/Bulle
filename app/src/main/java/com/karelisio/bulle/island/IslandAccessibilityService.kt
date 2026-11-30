@@ -9,11 +9,16 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.view.accessibility.AccessibilityEvent
+import com.karelisio.bulle.core.settings.BulleSettings
+import com.karelisio.bulle.core.settings.SettingsRepository
 import com.karelisio.bulle.island.ui.IslandScene
 import com.karelisio.bulle.modules.volet.VoletController
 import com.karelisio.bulle.system.Reliability
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
@@ -31,7 +36,9 @@ import kotlinx.coroutines.launch
 class IslandAccessibilityService : AccessibilityService() {
 
     // Une portée par connexion : annulée à chaque déconnexion (onUnbind), recréée à la reconnexion.
-    private var scope = MainScope()
+    private var scope = newScope()
+    /** Vrai entre onServiceConnected et teardown (l'île elle-même est créée après lecture des réglages). */
+    private var connected = false
     private var window: IslandWindow? = null
     private var controller: IslandController? = null
     private var volet: com.karelisio.bulle.modules.volet.VoletController? = null
@@ -46,13 +53,17 @@ class IslandAccessibilityService : AccessibilityService() {
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
         override fun onDisplayRemoved(displayId: Int) = Unit
-        override fun onDisplayChanged(displayId: Int) { screenTick.value++ }
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == android.view.Display.DEFAULT_DISPLAY) syncScreenActive()
+            screenTick.value++
+        }
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             // Mise en veille : Deck, panneaux et bulles dépliées se referment.
             if (intent.action == Intent.ACTION_SCREEN_OFF) controller?.let { it.closePanel(); it.collapse() }
+            syncScreenActive()
             refreshLock()
         }
     }
@@ -62,13 +73,15 @@ class IslandAccessibilityService : AccessibilityService() {
         // Reconnexion sans déconnexion préalable : on libère d'abord l'ancienne île
         // (sinon fenêtre orpheline, receiver et coroutines en double).
         teardown()
-        if (!scope.isActive) scope = MainScope()
+        if (!scope.isActive) scope = newScope()
+        connected = true
         IslandLog.log("Service connecté")
         fullscreenFlips.clear()
         fullscreenUnstable = false
         windowListWorks = false
         _running.value = true
         Reliability.ensureRunning(this)
+        syncScreenActive()
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, null)
         registerReceiver(
             screenReceiver,
@@ -79,8 +92,18 @@ class IslandAccessibilityService : AccessibilityService() {
             },
         )
 
+        // L'île n'est créée qu'une fois les réglages lus : sinon elle démarre un instant avec les
+        // valeurs par défaut (île affichée, modules par défaut lancés) contre l'avis de l'utilisateur.
+        scope.launch {
+            val initial = runCatching { SettingsRepository.current(this@IslandAccessibilityService) }
+                .getOrElse { BulleSettings() }
+            if (connected) start(initial)
+        }
+    }
+
+    private fun start(initial: BulleSettings) {
         val w = IslandWindow(this).also { window = it }
-        val c = IslandController(this, scope, w).also { controller = it }
+        val c = IslandController(this, scope, w, initial).also { controller = it }
         _controller.value = c
         w.onOutsideTouch = c::onOutsideTouch
         w.onBack = c::onBack
@@ -102,7 +125,18 @@ class IslandAccessibilityService : AccessibilityService() {
         refreshLock()
         ForegroundApp.refreshInputMethods(this)
         HomeApp.refresh(this)
-        w.show { IslandScene(c) }
+        if (!w.show { IslandScene(c) }) {
+            // Fenêtre refusée (système occupé juste après la liaison) : quelques nouveaux essais.
+            scope.launch {
+                repeat(SHOW_RETRIES) { attempt ->
+                    delay(SHOW_RETRY_MS * (attempt + 1))
+                    if (window !== w || w.isShown) return@launch
+                    IslandLog.log("Île : nouvel essai d'affichage (${attempt + 1})")
+                    if (w.show { IslandScene(c) }) return@launch
+                }
+                IslandLog.log("Île : fenêtre refusée par le système")
+            }
+        }
         // Volet : créé après l'île ; ne pose aucune fenêtre tant qu'il est désactivé.
         volet = VoletController(this, scope, c).also { it.start(); VoletController.register(it) }
         // Historique des notifications (si activé dans les réglages du Volet).
@@ -206,7 +240,8 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     private fun teardown() {
-        if (window == null && controller == null) return
+        if (!connected) return
+        connected = false
         IslandLog.log("Service arrêté")
         // Ne touche à l'état global que s'il décrit encore cette instance du service.
         if (_controller.value === controller) {
@@ -217,6 +252,7 @@ class IslandAccessibilityService : AccessibilityService() {
         fullscreenJob = null
         runCatching { getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener) }
         runCatching { unregisterReceiver(screenReceiver) }
+        com.karelisio.bulle.island.overlay.OverlayWindow.setScreenActive(true)
         addons.asReversed().forEach { runCatching { it.close() } }
         addons.clear()
         if (VoletController.current.value === volet) VoletController.register(null)
@@ -231,8 +267,28 @@ class IslandAccessibilityService : AccessibilityService() {
         scope.cancel()
     }
 
+    /**
+     * Portée de la connexion. Une exception non gérée d'un module est consignée dans le Journal
+     * au lieu de faire tomber tout le processus (île, Volet, listener de notifications).
+     */
+    /** Écran allumé (ou en cours d'allumage) : les overlays tournent ; éteint ou AOD : en pause. */
+    private fun syncScreenActive() {
+        val display = getSystemService(DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        val state = display?.state ?: android.view.Display.STATE_ON
+        val active = state == android.view.Display.STATE_ON || state == android.view.Display.STATE_VR ||
+            state == android.view.Display.STATE_UNKNOWN
+        com.karelisio.bulle.island.overlay.OverlayWindow.setScreenActive(active)
+    }
+
+    private fun newScope(): CoroutineScope = MainScope() + CoroutineExceptionHandler { _, e ->
+        IslandLog.log("Erreur non gérée : ${e.stackTraceToString().lineSequence().take(8).joinToString("\n")}")
+        if (com.karelisio.bulle.BuildConfig.DEBUG) android.util.Log.e("Bulle", "Erreur non gérée", e)
+    }
+
     companion object {
         private const val FLAP_WINDOW_MS = 60_000L
+        private const val SHOW_RETRIES = 3
+        private const val SHOW_RETRY_MS = 1_000L
         private const val FLAP_LIMIT = 6
 
         private val _running = MutableStateFlow(false)

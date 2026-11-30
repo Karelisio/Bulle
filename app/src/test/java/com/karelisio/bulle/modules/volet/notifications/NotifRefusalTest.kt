@@ -112,8 +112,11 @@ class NotifRefusalTest {
         assertTrue(NotifCommands.isAudioOutputText("Audio output switched"))
         assertTrue(NotifCommands.isAudioOutputText("Output device changed"))
         assertFalse(NotifCommands.isAudioOutputText("Nouveau message de Léa"))
-        val notice = parse(builder().setContentTitle("Système").setContentText("Changement de périphérique audio").build(), "n", "gn")
+        val n = builder().setContentTitle("Système").setContentText("Changement de périphérique audio").build()
+        val notice = NotifParser.parse(NotifInput("n", "com.android.systemui", n, 1_000L, "gn", silentRank), "Système")
         assertTrue(NotifCommands.isAudioOutputNotice(notice))
+        // Une appli ordinaire qui parle de « sortie audio » s'ouvre normalement.
+        assertFalse(NotifCommands.isAudioOutputNotice(parse(n, "n2", "gn2")))
         // Honor : publiée par le service audio de la surcouche, texte illisible (vue personnalisée).
         assertTrue(NotifCommands.isAudioOutputPackage("com.hihonor.imedia.sws"))
         assertFalse(NotifCommands.isAudioOutputPackage("com.example"))

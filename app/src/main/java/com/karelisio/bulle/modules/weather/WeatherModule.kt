@@ -40,7 +40,16 @@ object WeatherModule : IslandModule {
                     emit(emptyList())
                     return@transformLatest
                 }
+                var first = true
                 while (true) {
+                    // Écran éteint : ni localisation ni réseau ; la prévision est rafraîchie au
+                    // premier tour écran allumé (le contenu affiché reste celui du dernier tour).
+                    val interactive = context.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+                    if (!interactive && !first) {
+                        delay(TICK_MS)
+                        continue
+                    }
+                    first = false
                     val forecast = load(context, settings)
                     val now = System.currentTimeMillis()
                     val contents = buildList<IslandContent> {

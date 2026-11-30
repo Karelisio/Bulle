@@ -106,6 +106,7 @@ private enum class Picking { FILTER_APP, COLOR_APP }
 @Composable
 fun HaloSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings by remember(context) { SettingsRepository.flow(context) }.collectAsStateWithLifecycle(BulleSettings())
     val saved = settings.halo
@@ -306,7 +307,7 @@ fun HaloSettingsScreen(onBack: () -> Unit) {
                     ) { v -> update { it.copy(screenOffSeconds = v.roundToInt()) } }
                     ModuleSlider(
                         stringResource(R.string.halo_screen_off_rate), draft.screenOffMaxPerHour.toFloat(), 1f..20f,
-                        { context.getString(R.string.halo_per_hour, it.roundToInt()) }, steps = 18,
+                        { resources.getString(R.string.halo_per_hour, it.roundToInt()) }, steps = 18,
                     ) { v -> update { it.copy(screenOffMaxPerHour = v.roundToInt()) } }
                     ModuleWarning(stringResource(R.string.halo_screen_off_warning))
                 }

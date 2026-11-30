@@ -77,6 +77,8 @@ object CallParser {
         n.actions.orEmpty().forEach { a ->
             val label = a.title?.toString().orEmpty()
             val intent = a.actionIntent ?: return@forEach
+            // Action à saisie (« Répondre » par message sur un appel manqué) : jamais un décroché.
+            if (!a.remoteInputs.isNullOrEmpty()) return@forEach
             when {
                 answer == null && answerWords.containsMatchIn(label) -> answer = intent
                 hangUp == null && hangUpWords.containsMatchIn(label) -> hangUp = intent

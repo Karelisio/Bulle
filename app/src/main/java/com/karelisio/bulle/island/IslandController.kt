@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -79,18 +80,22 @@ class IslandController(
     override val context: Context,
     private val scope: CoroutineScope,
     private val window: IslandWindow,
+    /** Réglages déjà lus au démarrage (évite un premier état aux valeurs par défaut). */
+    initialSettings: BulleSettings = BulleSettings(),
 ) : IslandHost {
 
     /** Réglages enregistrés. */
     val storedSettings: StateFlow<BulleSettings> =
-        SettingsRepository.flow(context).stateIn(scope, SharingStarted.Eagerly, BulleSettings())
+        SettingsRepository.flow(context)
+            .catch { e -> IslandLog.log("Réglages illisibles : ${e.javaClass.simpleName}") }
+            .stateIn(scope, SharingStarted.Eagerly, initialSettings)
 
     private val ruleEffects = MutableStateFlow(RuleEffects())
 
     /** Réglages effectifs (avec les effets des règles automatiques actives). */
     val settings: StateFlow<BulleSettings> = combine(storedSettings, ruleEffects) { s, e ->
         e.applyTo(s)
-    }.stateIn(scope, SharingStarted.Eagerly, BulleSettings())
+    }.stateIn(scope, SharingStarted.Eagerly, initialSettings)
 
     private val rules = RuleEngine(
         context = context,

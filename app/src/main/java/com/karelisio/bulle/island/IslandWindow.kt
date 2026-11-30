@@ -57,9 +57,8 @@ class IslandWindow(private val context: Context) {
     /** Paramètres de la fenêtre qui suit l'île (tactile en rendu stable, unique sinon). */
     val islandParams: LP get() = if (appliedStable != false && stable) touchWin.params else displayWin.params
 
-    fun show(content: @Composable () -> Unit) {
-        displayWin.showCompose(content)
-    }
+    /** Affiche l'île. Retourne false si le système refuse la fenêtre. */
+    fun show(content: @Composable () -> Unit): Boolean = displayWin.showCompose(content)
 
     /**
      * Place l'île : enveloppe de [width] × [height] centrée horizontalement sur [centerX],
@@ -121,7 +120,12 @@ class IslandWindow(private val context: Context) {
         IslandLog.log("Rendu stable (fenêtre fixe + zone tactile)")
         displayWin.params.flags = (displayWin.params.flags or LP.FLAG_NOT_TOUCHABLE) and LP.FLAG_WATCH_OUTSIDE_TOUCH.inv()
         displayWin.commit()
-        if (!touchWin.isShown) touchWin.showView(TouchForwarder(context))
+        if (!touchWin.isShown && !touchWin.showView(TouchForwarder(context))) {
+            // Fenêtre tactile refusée : on retentera à la prochaine mise à jour (sinon l'île
+            // resterait affichée mais insensible au toucher).
+            IslandLog.log("Zone tactile refusée par le système, nouvel essai à la prochaine mise à jour")
+            appliedStable = null
+        }
     }
 
     private fun ensureClassicMode() {

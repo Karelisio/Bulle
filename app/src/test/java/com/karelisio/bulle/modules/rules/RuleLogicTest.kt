@@ -11,6 +11,14 @@ import org.junit.Test
 
 class RuleLogicTest {
     @Test
+    fun startupSettling() {
+        assertTrue(RuleLogic.isStartupSettling(0))
+        assertTrue(RuleLogic.isStartupSettling(RuleLogic.STARTUP_SETTLE_MS - 1))
+        assertFalse(RuleLogic.isStartupSettling(RuleLogic.STARTUP_SETTLE_MS))
+        assertFalse(RuleLogic.isStartupSettling(-1))
+    }
+
+    @Test
     fun timeRangeAcrossMidnight() {
         assertTrue(RuleLogic.inRange(23 * 60, 22 * 60, 7 * 60))
         assertTrue(RuleLogic.inRange(60, 22 * 60, 7 * 60))

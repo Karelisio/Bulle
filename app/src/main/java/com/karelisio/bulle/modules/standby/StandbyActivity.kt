@@ -37,6 +37,8 @@ import com.karelisio.bulle.system.OemSettings
 import com.karelisio.bulle.ui.theme.BulleTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -121,9 +123,12 @@ class StandbyActivity : ComponentActivity() {
         val controller by IslandAccessibilityService.controller.collectAsState()
         val contents by remember(controller) { controller?.contents ?: flowOf(emptyList()) }.collectAsState(emptyList())
         val echo by StandbyState.echo.collectAsState()
-        val light by lux.collectAsState()
         val now = rememberNow(seconds = false)
         val s = settings.standby
+        // Seul le passage sous le seuil compte : pas de recomposition à chaque mesure du capteur.
+        val light by remember(s.darkLux) {
+            lux.map { v -> v?.let { if (it <= s.darkLux) 0f else Float.MAX_VALUE } }.distinctUntilChanged()
+        }.collectAsState(null)
         val minute = Calendar.getInstance().apply { timeInMillis = now }.let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
         val night = StandbyLogic.isNight(s.nightMode, minute, s.nightStart, s.nightEnd, light, s.darkLux)
         LaunchedEffect(night) {

@@ -296,6 +296,11 @@ object RuleLogic {
     }
 
     /** Actions « Lancer » des règles qui viennent de s'activer (front montant). */
+    /** Délai après le démarrage du moteur pendant lequel les règles vraies ne lancent pas d'actions. */
+    const val STARTUP_SETTLE_MS = 3_000L
+
+    fun isStartupSettling(sinceStartMs: Long): Boolean = sinceStartMs in 0 until STARTUP_SETTLE_MS
+
     fun risingRuns(rules: List<Rule>, previouslyActive: Set<String>, w: RuleWorld): Pair<Set<String>, List<GestureAction>> {
         val nowActive = rules.filter { it.enabled && isActive(it, w) }.mapTo(LinkedHashSet()) { it.id }
         val runs = rules.filter { it.id in nowActive && it.id !in previouslyActive }

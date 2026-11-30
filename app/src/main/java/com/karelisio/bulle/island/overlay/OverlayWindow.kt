@@ -3,6 +3,7 @@ package com.karelisio.bulle.island.overlay
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
+import android.os.Build
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
@@ -12,6 +13,9 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams as LP
 import android.widget.FrameLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -77,7 +81,9 @@ open class OverlayWindow(
         return try {
             wm.addView(r, params)
             root = r
-            owner.onResume()
+            live += this
+            if (screenActive) owner.onResume()
+            r.updateBackCallback()
             true
         } catch (e: Exception) {
             Log.e(TAG, "Impossible d'ajouter la fenêtre $name", e)
@@ -88,6 +94,8 @@ open class OverlayWindow(
     fun hide() {
         val r = root ?: return
         root = null
+        r.updateBackCallback()
+        live -= this
         runCatching { wm.removeViewImmediate(r) }
     }
 
@@ -107,6 +115,7 @@ open class OverlayWindow(
         params.softInputMode = mode
         params.flags = flags
         commit()
+        root?.updateBackCallback()
     }
 
     /** Applique les modifications de [params]. */
@@ -122,6 +131,38 @@ open class OverlayWindow(
     /** Racine : touchers à l'extérieur et touche Retour. */
     @SuppressLint("ViewConstructor")
     private inner class RootView(context: Context) : FrameLayout(context) {
+        /**
+         * Retour prédictif (targetSdk 33+ avec enableOnBackInvokedCallback) : la touche Retour
+         * n'arrive plus en KeyEvent, elle passe par ce rappel, actif seulement quand la fenêtre
+         * est focusable (sinon le geste Retour reste celui de l'appli en dessous).
+         */
+        private var backCallback: Any? = null
+
+        fun updateBackCallback() {
+            if (Build.VERSION.SDK_INT >= 33) updateBackCallback33()
+        }
+
+        @RequiresApi(33)
+        private fun updateBackCallback33() {
+            val wanted = root === this && params.flags and LP.FLAG_NOT_FOCUSABLE == 0
+            val dispatcher = findOnBackInvokedDispatcher()
+            if (wanted && backCallback == null && dispatcher != null) {
+                val cb = OnBackInvokedCallback { onBack() }
+                runCatching { dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb) }
+                    .onSuccess { backCallback = cb }
+            } else if (!wanted) {
+                (backCallback as? OnBackInvokedCallback)?.let { cb ->
+                    runCatching { dispatcher?.unregisterOnBackInvokedCallback(cb) }
+                }
+                backCallback = null
+            }
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            updateBackCallback()
+        }
+
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) {
                 onOutsideTouch()
@@ -139,7 +180,22 @@ open class OverlayWindow(
         }
     }
 
-    private companion object {
-        const val TAG = "OverlayWindow"
+    companion object {
+        private const val TAG = "OverlayWindow"
+
+        /** Fenêtres affichées (fil principal uniquement). */
+        private val live = mutableSetOf<OverlayWindow>()
+        private var screenActive = true
+
+        /**
+         * Écran éteint : le cycle de vie des overlays passe à STOPPED. Les collectes
+         * `collectAsStateWithLifecycle` et l'horloge d'images Compose sont suspendues
+         * (aucune animation ni recomposition tant que personne ne peut les voir).
+         */
+        fun setScreenActive(active: Boolean) {
+            if (active == screenActive) return
+            screenActive = active
+            live.toList().forEach { w -> if (active) w.owner.onResume() else w.owner.onStop() }
+        }
     }
 }

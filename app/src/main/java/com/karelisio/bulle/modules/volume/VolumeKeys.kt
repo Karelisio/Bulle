@@ -88,7 +88,9 @@ object VolumeKeys {
                     // Cran différé de quelques dizaines de ms : si Power suit (capture d'écran),
                     // le volume n'est pas touché.
                     rememberUndo(context)
-                    lastVolumeDown = SystemClock.uptimeMillis()
+                    // Seul Volume bas + Power est la capture d'écran ; Volume haut + Power est une
+                    // autre combinaison système (couper la sonnerie, menu marche/arrêt).
+                    lastVolumeDown = if (code == KeyEvent.KEYCODE_VOLUME_DOWN) SystemClock.uptimeMillis() else 0L
                     pendingAdjust?.let(handler::removeCallbacks)
                     val pending = Runnable { pendingAdjust = null; runCatching { adjust(context, direction) } }
                     pendingAdjust = pending
