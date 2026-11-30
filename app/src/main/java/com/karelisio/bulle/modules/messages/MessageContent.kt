@@ -266,7 +266,8 @@ private fun ReplySection(c: MessageContent, action: NotifAction, host: IslandHos
     // Prolonge le contenu tant que le champ est ouvert (focus demandé) ou contient du texte.
     val typing = stage == ReplyStage.COMPOSING || stage == ReplyStage.SENDING || text.isNotEmpty()
     LaunchedEffect(typing) { MessageInput.set(c.key, typing) }
-    DisposableEffect(Unit) { onDispose { MessageInput.clear(c.key) } }
+    // Vue étendue refermée pendant la saisie : on garde la fin de saisie, la durée repart de là.
+    DisposableEffect(Unit) { onDispose { MessageInput.set(c.key, false) } }
 
     // Saisie clavier : l'île devient focusable le temps de la réponse.
     val composing = stage == ReplyStage.COMPOSING

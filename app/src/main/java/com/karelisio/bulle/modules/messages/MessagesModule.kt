@@ -46,10 +46,16 @@ object MessageInput {
     fun set(key: String, active: Boolean, now: Long = SystemClock.elapsedRealtime()) = _state.update { s ->
         when {
             active && key !in s.active -> s.copy(active = s.active + key, releasedAt = s.releasedAt - key)
-            !active && key in s.active -> s.copy(active = s.active - key, releasedAt = s.releasedAt + (key to now))
+            !active && key in s.active -> s.copy(
+                active = s.active - key,
+                // Les fins de saisie anciennes (contenus expirés depuis longtemps) sont oubliées.
+                releasedAt = s.releasedAt.filterValues { now - it < RELEASE_MEMORY_MS } + (key to now),
+            )
             else -> s
         }
     }
+
+    private const val RELEASE_MEMORY_MS = 10 * 60_000L
 
     fun clear(key: String) = _state.update { it.copy(active = it.active - key, releasedAt = it.releasedAt - key) }
 }
