@@ -13,4 +13,5 @@
     <string name="volet_media_output_usb">Audio USB</string>
     <string name="volet_media_output_tv">Téléviseur</string>
     <string name="volet_media_output_cast">Diffusion</string>
+    <string name="volet_media_output_other">Autres appareils…</string>
 </resources>

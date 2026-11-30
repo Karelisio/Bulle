@@ -186,15 +186,19 @@ fun StreamRow(
         level.fixed -> stringResource(R.string.volume_fixed)
         else -> app?.label
     }
+    // Material You : source des touches en couleur principale, les autres en secondaire
+    // (schéma dynamique de l'île / du Volet, tiré du fond d'écran).
+    val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         ThickSlider(
             fraction = fraction,
             min = level.min,
             max = level.max,
             enabled = level.adjustable,
-            fillColor = if (highlighted) accent else Color(0xFFE6E6EB),
+            fillColor = if (highlighted) scheme.primary else scheme.secondary,
+            onFillColor = if (highlighted) scheme.onPrimary else scheme.onSecondary,
             highlighted = highlighted,
-            accent = accent,
+            accent = scheme.primary,
             icon = levelIcon(level.stream, fraction, level.muted && dragging == null),
             label = label,
             subtitle = subtitle,
@@ -240,6 +244,8 @@ fun ThickSlider(
     max: Int,
     enabled: Boolean,
     fillColor: Color,
+    /** Couleur des libellés sur la partie remplie. */
+    onFillColor: Color = Color(0xFF101114),
     highlighted: Boolean,
     accent: Color,
     icon: ImageVector,
@@ -280,7 +286,7 @@ fun ThickSlider(
             .clip(shape)
             .then(if (highlighted) Modifier.border(1.5.dp, accent.copy(alpha = 0.9f), shape) else Modifier)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
             .drawBehind {
                 // Remplissage : au moins la largeur d'un bouton arrondi, pour garder la forme.
                 val w = size.width * fill.value.coerceIn(0f, 1f)
@@ -331,10 +337,10 @@ fun ThickSlider(
                 }
             },
     ) {
-        SliderLabels(icon, label, subtitle, appIcon, valueText, Color.White, Modifier.matchParentSize())
+        SliderLabels(icon, label, subtitle, appIcon, valueText, MaterialTheme.colorScheme.onSurface, Modifier.matchParentSize())
         // Même contenu en noir, découpé à la partie remplie (lecture du ressort au dessin seulement).
         SliderLabels(
-            icon, label, subtitle, appIcon, valueText, Color(0xFF101114),
+            icon, label, subtitle, appIcon, valueText, onFillColor,
             Modifier.matchParentSize().drawWithContent {
                 val w = size.width * fill.value.coerceIn(0f, 1f)
                 val cut = if (w > 0.5f) w.coerceAtLeast(size.height * 0.9f) else 0f

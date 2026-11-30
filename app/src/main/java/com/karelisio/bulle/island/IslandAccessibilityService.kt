@@ -158,6 +158,13 @@ class IslandAccessibilityService : AccessibilityService() {
     private fun refreshFullscreen() {
         val c = controller ?: return
         if (fullscreenUnstable) return
+        // Dialogue système ouvert par Bulle (sélecteur de sortie audio) : il masque la barre d'état
+        // sans être du plein écran. Ni masquage de l'île ni bascule comptée pendant ce temps.
+        if (android.os.SystemClock.uptimeMillis() < fullscreenIgnoredUntil) {
+            fullscreenJob?.cancel()
+            fullscreenJob = null
+            return
+        }
         val visible = detectStatusBar() ?: return
         if (visible) windowListWorks = true
         // Tant que la barre d'état n'a jamais été repérée, le signal n'est pas fiable sur cet appareil.
@@ -288,6 +295,14 @@ class IslandAccessibilityService : AccessibilityService() {
     companion object {
         private const val FLAP_WINDOW_MS = 60_000L
         private const val SHOW_RETRIES = 3
+
+        @Volatile
+        private var fullscreenIgnoredUntil = 0L
+
+        /** Ignore la détection du plein écran pendant [ms] (dialogue système ouvert par Bulle). */
+        fun ignoreFullscreenFor(ms: Long) {
+            fullscreenIgnoredUntil = android.os.SystemClock.uptimeMillis() + ms
+        }
         private const val SHOW_RETRY_MS = 1_000L
         private const val FLAP_LIMIT = 6
 
