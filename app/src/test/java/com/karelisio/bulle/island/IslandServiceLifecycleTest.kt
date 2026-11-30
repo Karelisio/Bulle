@@ -33,8 +33,16 @@ class IslandServiceLifecycleTest {
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     // onServiceConnected est protégée : appelée comme le ferait le système.
+    // L'île est créée après la lecture des réglages (DataStore, hors fil principal) : on attend.
     private fun connect(s: IslandAccessibilityService) {
         IslandAccessibilityService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(s)
+        val previous = IslandAccessibilityService.controller.value
+        repeat(200) {
+            idle()
+            val now = IslandAccessibilityService.controller.value
+            if (now != null && now !== previous) return
+            Thread.sleep(10)
+        }
     }
 
     @Test
