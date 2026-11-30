@@ -71,6 +71,7 @@ private fun fieldLabel(f: ProfileField): String = stringResource(
 @Composable
 fun ProfilesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings by remember(context) { SettingsRepository.flow(context) }.collectAsStateWithLifecycle(BulleSettings())
     val profiles = settings.profiles
@@ -119,12 +120,12 @@ fun ProfilesScreen(onBack: () -> Unit) {
         }
         item("add") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { editing = BulleProfile(Profiles.newId(), context.getString(R.string.profile_new_name)) }) {
+                FilledTonalButton(onClick = { editing = BulleProfile(Profiles.newId(), resources.getString(R.string.profile_new_name)) }) {
                     Icon(Icons.Rounded.Add, contentDescription = null)
                     Text(stringResource(R.string.profile_new), Modifier.padding(start = 6.dp))
                 }
                 TextButton(onClick = {
-                    val p = Profiles.snapshot(settings, Profiles.newId(), context.getString(R.string.profile_snapshot_name))
+                    val p = Profiles.snapshot(settings, Profiles.newId(), resources.getString(R.string.profile_snapshot_name))
                     save { it + p }
                 }) {
                     Icon(Icons.Rounded.PhotoCamera, contentDescription = null)
@@ -170,7 +171,7 @@ fun ProfilesScreen(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { editing = null }) { Text(stringResource(R.string.halo_close)) }
                     Button(onClick = {
-                        val p = draft.copy(name = draft.name.ifBlank { context.getString(R.string.profile_new_name) })
+                        val p = draft.copy(name = draft.name.ifBlank { resources.getString(R.string.profile_new_name) })
                         save { list -> if (list.any { it.id == p.id }) list.map { if (it.id == p.id) p else it } else list + p }
                         editing = null
                     }) { Text(stringResource(R.string.profile_save)) }
