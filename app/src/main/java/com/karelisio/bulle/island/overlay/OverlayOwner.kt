@@ -33,8 +33,16 @@ class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwne
     }
 
     fun onResume() {
+        if (registry.currentState == Lifecycle.State.DESTROYED) return
         registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    }
+
+    /** Fenêtre invisible (écran éteint) : collectes et images suspendues. */
+    fun onStop() {
+        if (!registry.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
     }
 
     fun onDestroy() {
