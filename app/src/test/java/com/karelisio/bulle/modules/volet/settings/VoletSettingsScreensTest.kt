@@ -72,6 +72,15 @@ class VoletSettingsScreensTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
+    /** Assistant de détection (première étape : liste des tuiles) et sa rangée d'entrée, sans Shizuku. */
+    @Test
+    fun keyDetectionRenders() {
+        render {
+            KeyDetectionEntry()
+            KeyDetectionWizard(onDismiss = {})
+        }
+    }
+
     @Test
     fun historyRenders() {
         render { NotificationHistoryScreen(onBack = {}) }
