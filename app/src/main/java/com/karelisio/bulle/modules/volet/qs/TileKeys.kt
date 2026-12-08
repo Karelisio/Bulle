@@ -3,10 +3,13 @@ package com.karelisio.bulle.modules.volet.qs
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 
 /** Clés de réglages détectées par l'assistant, une par tuile (format `table|key|on|off`). */
 object TileKeys {
@@ -46,4 +49,29 @@ object TileKeys {
         val table = SettingsTable.entries.firstOrNull { it.shell == parts[0] } ?: return null
         return SettingKey(table, parts[1], parts[2], parts[3])
     }
+}
+
+/** Tuile pilotée par une clé de réglage que l'assistant de détection peut fournir. */
+interface DetectableTile : QsTile {
+    /** Clé utilisée sans détection (AOSP), ou null. */
+    val defaultKey: SettingKey?
+}
+
+/** Clé effective : celle détectée par l'assistant, sinon [DetectableTile.defaultKey]. */
+fun DetectableTile.effectiveKey(context: Context): SettingKey? = TileKeys.get(context, id) ?: defaultKey
+
+/**
+ * Base des tuiles à clé détectée : toucher = `settings put` via Shizuku (sans clé ni Shizuku,
+ * ToggleChooser ouvre la page système) ; état relu sur la clé effective, inconnu sans clé.
+ */
+abstract class KeyTile : DetectableTile {
+    override fun shizukuCommand(context: Context, enable: Boolean): String? =
+        effectiveKey(context)?.putCommand(enable)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observe(context: Context): Flow<TileState> =
+        TileKeys.flow(context, id).flatMapLatest { detected ->
+            val key = detected ?: defaultKey
+            if (key == null) flowOf(TileState(known = false)) else keyState(context, key)
+        }
 }

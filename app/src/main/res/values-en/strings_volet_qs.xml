@@ -37,4 +37,22 @@
     <string name="volet_qs_apps_scan">(%1$d services found, %2$d kept)</string>
     <string name="volet_qs_tab_mine">My tiles</string>
     <string name="volet_qs_tab_add">Add (%1$d)</string>
+    <!-- Tiles modelled on the MagicOS panel -->
+    <string name="volet_qs_sound">Sound</string>
+    <string name="volet_qs_sound_normal">Ring</string>
+    <string name="volet_qs_sound_vibrate">Vibrate</string>
+    <string name="volet_qs_sound_silent">Silent</string>
+    <string name="volet_qs_eye_comfort">Eye comfort</string>
+    <string name="volet_qs_motion_relief">Motion sickness</string>
+    <string name="volet_qs_cast">Wireless projection</string>
+    <string name="volet_qs_screen_record">Screen recorder</string>
+    <string name="volet_qs_dark_mode">Dark mode</string>
+    <string name="volet_qs_wallet">Wallet</string>
+    <string name="volet_qs_ebook">eBook mode</string>
+    <string name="volet_qs_assist_ball">Assistive ball</string>
+    <string name="volet_qs_device_controls">Device controls</string>
+    <string name="volet_qs_power_saver">Power saver</string>
+    <string name="volet_qs_extra_dim">Extra dim</string>
+    <string name="volet_qs_timer">Timer</string>
+    <string name="volet_qs_recorder">Recorder</string>
 </resources>

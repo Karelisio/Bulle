@@ -62,6 +62,9 @@ interface QsTile {
     /** Commande shell (via Shizuku) qui active ou désactive, ou null. */
     fun shizukuCommand(enable: Boolean): String? = null
 
+    /** Variante avec contexte (clés détectées, voir [TileKeys]) ; c'est elle qu'utilise le toucher. */
+    fun shizukuCommand(context: Context, enable: Boolean): String? = shizukuCommand(enable)
+
     /** Panneau flottant des réglages (Settings.Panel), ou null. */
     fun panelIntent(): Intent? = null
 
@@ -129,7 +132,7 @@ object ToggleChooser {
         hasAction = tile.action != null,
         hasDirect = tile.direct != null,
         directPermitted = tile.direct?.permitted(context) == true,
-        hasShizukuCommand = tile.shizukuCommand(true) != null,
+        hasShizukuCommand = tile.shizukuCommand(context, true) != null,
         shizuku = shizuku,
         hasPanel = tile.panelIntent() != null,
     )

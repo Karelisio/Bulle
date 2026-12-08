@@ -250,8 +250,8 @@ class VoletController(
     }
 
     override fun runAction(action: GestureAction) {
-        // La capture et le verrouillage se font volet fermé.
-        if (action.type == ActionType.SCREENSHOT || action.type == ActionType.LOCK_SCREEN) {
+        // La capture, le verrouillage et le minuteur (panneau de l'île) se font volet fermé.
+        if (action.type == ActionType.SCREENSHOT || action.type == ActionType.LOCK_SCREEN || action.type == ActionType.TIMER) {
             closeNow()
             scope.launch { delay(250); island.runAction(action) }
         } else {

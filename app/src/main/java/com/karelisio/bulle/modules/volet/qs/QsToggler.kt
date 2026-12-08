@@ -26,7 +26,7 @@ internal class QsToggler(private val host: VoletHost) {
             ToggleMethod.ACTION -> tile.action?.let(host::runAction)
             ToggleMethod.DIRECT -> runCatching { tile.direct?.set(context, enable) }.onFailure { onFail() }
             ToggleMethod.SHIZUKU -> {
-                val command = tile.shizukuCommand(enable) ?: return
+                val command = tile.shizukuCommand(context, enable) ?: return
                 // La demande de permission Shizuku est une activité : le volet (overlay) la masquerait.
                 if (ShizukuShell.status() == ShizukuStatus.NEEDS_PERMISSION) host.close()
                 scope.launch {
