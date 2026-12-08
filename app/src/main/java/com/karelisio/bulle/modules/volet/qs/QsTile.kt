@@ -13,6 +13,8 @@ data class TileState(
     val active: Boolean = false,
     /** Faux quand l'état ne peut pas être lu (permission manquante…) : la tuile s'affiche inactive. */
     val known: Boolean = true,
+    /** Variante d'affichage (mode de son…) : voir [QsTile.iconFor] et [QsTile.labelFor]. */
+    val variant: Int = 0,
 )
 
 /** Bascule par API publique (lampe, Ne pas déranger, rotation, luminosité auto). */
@@ -38,6 +40,13 @@ interface QsTile {
     val label: Int
 
     val icon: ImageVector
+
+    /** Icône selon l'état (variantes) ; par défaut [icon]. */
+    fun iconFor(state: TileState): ImageVector = icon
+
+    /** Libellé selon l'état (variantes) ; par défaut [label]. */
+    @StringRes
+    fun labelFor(state: TileState): Int = label
 
     /** Libellé dynamique (tuiles d'applis) : prioritaire sur [label] quand il est fourni. */
     val labelText: String? get() = null

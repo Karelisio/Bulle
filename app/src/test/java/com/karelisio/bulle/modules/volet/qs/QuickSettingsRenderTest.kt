@@ -1,8 +1,10 @@
 package com.karelisio.bulle.modules.volet.qs
 
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -12,8 +14,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.Modifier
 import androidx.test.core.app.ApplicationProvider
+import com.karelisio.bulle.R
 import com.karelisio.bulle.core.actions.GestureAction
 import com.karelisio.bulle.modules.volet.VoletHost
 import com.karelisio.bulle.modules.volet.VoletSettings
@@ -58,6 +63,19 @@ private class TestHost(override val context: Context) : VoletHost {
     override fun runAction(action: GestureAction) { actions += action }
     override fun requestKeyboard(show: Boolean) = Unit
     override fun openSystemShade() = Unit
+}
+
+/** Déclare une activité factice pour [action] (Robolectric ne résout aucune page système). */
+internal fun registerActivity(context: Context, action: String, scheme: String? = null) {
+    val component = ComponentName("com.android.settings", "Fake_$action")
+    val filter = IntentFilter(action).apply {
+        addCategory(Intent.CATEGORY_DEFAULT)
+        scheme?.let(::addDataScheme)
+    }
+    shadowOf(context.packageManager).apply {
+        addActivityIfNotPresent(component)
+        addIntentFilterForActivity(component, filter)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -147,6 +165,16 @@ class QuickSettingsRenderTest {
     fun toggleRoutes() {
         val host = TestHost(context)
         val toggler = QsToggler(host)
+        var fails = 0
+        // Wi-Fi sans Shizuku : panneau flottant ; aucune activité ne l'ouvre → échec signalé, rien lancé.
+        assertEquals(ToggleMethod.PANEL, toggler.methodFor(WifiTile))
+        toggler.tap(WifiTile, TileState(active = false)) { fails++ }
+        assertEquals(1, fails)
+        assertTrue(host.started.isEmpty())
+        // Capture : appui long sans page à ouvrir → échec signalé.
+        toggler.longPress(ScreenshotTile) { fails++ }
+        assertEquals(2, fails)
+        registerActivity(context, Settings.ACTION_MANAGE_WRITE_SETTINGS, "package")
         // Rotation : bascule directe avec WRITE_SETTINGS, sinon page d'autorisation (ni Shizuku ici).
         if (Settings.System.canWrite(context)) {
             assertEquals(ToggleMethod.DIRECT, toggler.methodFor(RotationTile))
@@ -157,11 +185,27 @@ class QuickSettingsRenderTest {
             toggler.tap(RotationTile, TileState(active = false))
             assertEquals(Settings.ACTION_MANAGE_WRITE_SETTINGS, host.started.single().action)
         }
-        // Wi-Fi sans Shizuku : panneau flottant.
-        assertEquals(ToggleMethod.PANEL, toggler.methodFor(WifiTile))
         // Capture : action de geste.
         toggler.tap(ScreenshotTile, TileState())
         assertEquals(ScreenshotTile.action, host.actions.single())
+    }
+
+    @Test
+    fun launchTileOpensFirstResolvable() {
+        val tile = object : LaunchTile() {
+            override val id = "test_launch"
+            override val label = R.string.volet_qs_wifi
+            override val icon = Icons.Rounded.Wifi
+            override fun targets(context: Context) = listOf(Intent("bulle.test.ABSENTE"), Intent("bulle.test.PRESENTE"))
+        }
+        assertFalse(tile.isSupported(context))
+        registerActivity(context, "bulle.test.PRESENTE")
+        assertTrue(tile.isSupported(context))
+        assertTrue(tile.stateless)
+        assertEquals(ToggleMethod.SETTINGS, QsToggler(TestHost(context)).methodFor(tile))
+        val host = TestHost(context)
+        QsToggler(host).tap(tile, TileState())
+        assertEquals("bulle.test.PRESENTE", host.started.single().action)
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
