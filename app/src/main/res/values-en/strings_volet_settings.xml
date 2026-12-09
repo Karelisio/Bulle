@@ -78,4 +78,34 @@
     <string name="vset_cards_sample_app">Messages</string>
     <string name="vset_cards_sample_title">Parcel delivered</string>
     <string name="vset_cards_sample_text">Your parcel was left in your mailbox. Thank you for your order and see you soon.</string>
+    <!-- MagicOS key detection assistant -->
+    <string name="vset_qs_keys">MagicOS tiles</string>
+    <string name="vset_keys_open">Detection assistant</string>
+    <string name="vset_keys_open_desc">Finds a tile\'s MagicOS key (Shizuku required)</string>
+    <string name="vset_keys_no_shizuku">Shizuku required: install and start Shizuku to find a tile\'s MagicOS key.</string>
+    <string name="vset_keys_choose">Choose the tile whose key should be found.</string>
+    <string name="vset_keys_current">Key: %1$s</string>
+    <string name="vset_keys_default">Default key: %1$s</string>
+    <string name="vset_keys_none">No key</string>
+    <string name="vset_keys_forget">Forget key</string>
+    <string name="vset_keys_snapshot">Reading settings…</string>
+    <string name="vset_keys_instruction">Now toggle the feature in Android settings, then come back here.</string>
+    <string name="vset_keys_open_setting">Open setting</string>
+    <string name="vset_keys_toggled">I toggled it</string>
+    <string name="vset_keys_one">This setting changed:</string>
+    <string name="vset_keys_many">Several settings changed: tap the one for the feature.</string>
+    <string name="vset_keys_change">%1$s → %2$s</string>
+    <string name="vset_keys_absent">missing</string>
+    <string name="vset_keys_use">Use this key</string>
+    <string name="vset_keys_question">Is the feature now on?</string>
+    <string name="vset_keys_yes">Yes</string>
+    <string name="vset_keys_no">No</string>
+    <string name="vset_keys_saved">Key saved: %1$s. The tile now uses it.</string>
+    <string name="vset_keys_done">Done</string>
+    <string name="vset_keys_retry">Start over</string>
+    <string name="vset_keys_other_tile">Change tile</string>
+    <string name="vset_keys_err_shizuku">Shizuku did not respond: check that it is running and that Bulle is allowed.</string>
+    <string name="vset_keys_err_no_change">No setting changed: try again and toggle the feature.</string>
+    <string name="vset_keys_err_missing">This setting was added or removed without a usable value: pick another one or start over.</string>
+    <string name="vset_keys_err_unsafe">This setting\'s values cannot be written safely: pick another one or start over.</string>
 </resources>

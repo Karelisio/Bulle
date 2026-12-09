@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwipeDown
@@ -318,8 +319,14 @@ private fun VoletSettingsContent(onBack: () -> Unit, onOpenHistory: () -> Unit) 
                 }
             }
 
+            item("qs_keys") {
+                SectionCard(Icons.Rounded.Key, stringResource(R.string.vset_qs_keys), 3) {
+                    KeyDetectionEntry()
+                }
+            }
+
             item("cards") {
-                SectionCard(Icons.Rounded.FormatSize, stringResource(R.string.vset_cards), 3) {
+                SectionCard(Icons.Rounded.FormatSize, stringResource(R.string.vset_cards), 4) {
                     Text(
                         stringResource(R.string.vset_cards_desc),
                         style = MaterialTheme.typography.bodySmall,
@@ -388,7 +395,7 @@ private fun VoletSettingsContent(onBack: () -> Unit, onOpenHistory: () -> Unit) 
             }
 
             item("behaviour") {
-                SectionCard(Icons.Rounded.Block, stringResource(R.string.vset_behaviour), 4) {
+                SectionCard(Icons.Rounded.Block, stringResource(R.string.vset_behaviour), 5) {
                     SwitchRow(
                         stringResource(R.string.vset_lockscreen),
                         stringResource(R.string.vset_lockscreen_desc),
@@ -459,7 +466,7 @@ private fun VoletSettingsContent(onBack: () -> Unit, onOpenHistory: () -> Unit) 
             }
 
             item("history") {
-                SectionCard(Icons.Rounded.History, stringResource(R.string.vset_history), 5) {
+                SectionCard(Icons.Rounded.History, stringResource(R.string.vset_history), 6) {
                     SwitchRow(
                         stringResource(R.string.vset_history_enable),
                         stringResource(R.string.vset_history_desc),
@@ -481,7 +488,7 @@ private fun VoletSettingsContent(onBack: () -> Unit, onOpenHistory: () -> Unit) 
             }
 
             item("permissions") {
-                SectionCard(Icons.Rounded.Shield, stringResource(R.string.vset_permissions), 6) {
+                SectionCard(Icons.Rounded.Shield, stringResource(R.string.vset_permissions), 7) {
                     VoletPermissions()
                 }
             }

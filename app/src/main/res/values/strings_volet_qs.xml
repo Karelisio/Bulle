@@ -37,4 +37,22 @@
     <string name="volet_qs_apps_scan">(%1$d services trouvés, %2$d retenus)</string>
     <string name="volet_qs_tab_mine">Mes tuiles</string>
     <string name="volet_qs_tab_add">Ajouter (%1$d)</string>
+    <!-- Tuiles inspirées du volet MagicOS -->
+    <string name="volet_qs_sound">Son</string>
+    <string name="volet_qs_sound_normal">Sonnerie</string>
+    <string name="volet_qs_sound_vibrate">Vibreur</string>
+    <string name="volet_qs_sound_silent">Silencieux</string>
+    <string name="volet_qs_eye_comfort">Confort des yeux</string>
+    <string name="volet_qs_motion_relief">Mal des transports</string>
+    <string name="volet_qs_cast">Projection sans fil</string>
+    <string name="volet_qs_screen_record">Capture vidéo</string>
+    <string name="volet_qs_dark_mode">Mode sombre</string>
+    <string name="volet_qs_wallet">Portefeuille</string>
+    <string name="volet_qs_ebook">Mode eBook</string>
+    <string name="volet_qs_assist_ball">Boule d\'assistance</string>
+    <string name="volet_qs_device_controls">Contrôle de l\'appareil</string>
+    <string name="volet_qs_power_saver">Économie d\'énergie</string>
+    <string name="volet_qs_extra_dim">Atténuation</string>
+    <string name="volet_qs_timer">Minuteur</string>
+    <string name="volet_qs_recorder">Enregistreur</string>
 </resources>

@@ -19,13 +19,14 @@ internal class QsToggler(private val host: VoletHost) {
     /** Méthode qu'utiliserait un toucher (lue à chaque fois : droits et Shizuku changent). */
     fun methodFor(tile: QsTile): ToggleMethod = ToggleChooser.choose(tile, context, ShizukuShell.status())
 
-    fun tap(tile: QsTile, state: TileState) {
+    /** Toucher ; [onFail] (fil principal) signale un échec : bascule refusée, rien à ouvrir. */
+    fun tap(tile: QsTile, state: TileState, onFail: () -> Unit = {}) {
         val enable = !state.active
         when (val method = methodFor(tile)) {
             ToggleMethod.ACTION -> tile.action?.let(host::runAction)
-            ToggleMethod.DIRECT -> runCatching { tile.direct?.set(context, enable) }
+            ToggleMethod.DIRECT -> runCatching { tile.direct?.set(context, enable) }.onFailure { onFail() }
             ToggleMethod.SHIZUKU -> {
-                val command = tile.shizukuCommand(enable) ?: return
+                val command = tile.shizukuCommand(context, enable) ?: return
                 // La demande de permission Shizuku est une activité : le volet (overlay) la masquerait.
                 if (ShizukuShell.status() == ShizukuStatus.NEEDS_PERMISSION) host.close()
                 scope.launch {
@@ -36,34 +37,39 @@ internal class QsToggler(private val host: VoletHost) {
                     }
                     if (out == null) {
                         com.karelisio.bulle.island.IslandLog.log("Tuile ${tile.id} : échec via Shizuku, repli sur la page système")
-                        open(tile, ToggleChooser.fallback(tile.direct != null, tile.panelIntent() != null))
+                        onFail()
+                        // Échec déjà signalé : pas de seconde vibration si le repli échoue aussi.
+                        open(tile, ToggleChooser.fallback(tile.direct != null, tile.panelIntent() != null)) {}
                     }
                 }
             }
-            else -> open(tile, method)
+            else -> open(tile, method, onFail)
         }
     }
 
-    fun longPress(tile: QsTile) {
+    fun longPress(tile: QsTile, onFail: () -> Unit = {}) {
         // Point d'accès avec Shizuku : mini-panneau (nom du réseau, appareils connectés).
         if (tile === HotspotTile && ShizukuShell.status() == ShizukuStatus.READY) {
             scope.launch {
                 val info = TetherShell.parseInfo(ShizukuShell.run(context, TetherShell.INFO_COMMAND))
-                if (info != null) HotspotPanel.info.value = info else tile.longPressIntent(context)?.let(::start)
+                if (info != null) HotspotPanel.info.value = info else start(tile.longPressIntent(context), onFail)
             }
             return
         }
-        tile.longPressIntent(context)?.let(::start)
+        start(tile.longPressIntent(context), onFail)
     }
 
-    private fun open(tile: QsTile, method: ToggleMethod) {
+    private fun open(tile: QsTile, method: ToggleMethod, onFail: () -> Unit) {
         val intent = when (method) {
             ToggleMethod.GRANT -> tile.direct?.grantIntent(context)
             ToggleMethod.PANEL -> tile.panelIntent()
             else -> null
         } ?: tile.settingsIntent(context)
-        intent?.let(::start)
+        start(intent, onFail)
     }
 
-    private fun start(intent: Intent) = host.startActivity(intent)
+    /** Ouvre [intent] (le volet se ferme) ; rien à ouvrir ou aucune activité : [onFail], volet laissé ouvert. */
+    private fun start(intent: Intent?, onFail: () -> Unit) {
+        if (intent?.resolveActivity(context.packageManager) == null) onFail() else host.startActivity(intent)
+    }
 }

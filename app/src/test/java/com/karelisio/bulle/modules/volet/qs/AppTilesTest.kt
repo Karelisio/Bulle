@@ -184,6 +184,7 @@ class AppTilesTest {
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, tile.longPressIntent(context)?.action)
         assertNotNull(tile.settingsIntent(context))
         // Toucher sans Shizuku : ouvre (pas de bascule).
+        registerActivity(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package")
         val host = AppTileTestHost(context)
         QsToggler(host).tap(tile, TileState(known = false))
         assertEquals(1, host.started.size)

@@ -13,6 +13,8 @@ data class TileState(
     val active: Boolean = false,
     /** Faux quand l'état ne peut pas être lu (permission manquante…) : la tuile s'affiche inactive. */
     val known: Boolean = true,
+    /** Variante d'affichage (mode de son…) : voir [QsTile.iconFor] et [QsTile.labelFor]. */
+    val variant: Int = 0,
 )
 
 /** Bascule par API publique (lampe, Ne pas déranger, rotation, luminosité auto). */
@@ -39,6 +41,13 @@ interface QsTile {
 
     val icon: ImageVector
 
+    /** Icône selon l'état (variantes) ; par défaut [icon]. */
+    fun iconFor(state: TileState): ImageVector = icon
+
+    /** Libellé selon l'état (variantes) ; par défaut [label]. */
+    @StringRes
+    fun labelFor(state: TileState): Int = label
+
     /** Libellé dynamique (tuiles d'applis) : prioritaire sur [label] quand il est fourni. */
     val labelText: String? get() = null
 
@@ -52,6 +61,9 @@ interface QsTile {
 
     /** Commande shell (via Shizuku) qui active ou désactive, ou null. */
     fun shizukuCommand(enable: Boolean): String? = null
+
+    /** Variante avec contexte (clés détectées, voir [TileKeys]) ; c'est elle qu'utilise le toucher. */
+    fun shizukuCommand(context: Context, enable: Boolean): String? = shizukuCommand(enable)
 
     /** Panneau flottant des réglages (Settings.Panel), ou null. */
     fun panelIntent(): Intent? = null
@@ -120,7 +132,7 @@ object ToggleChooser {
         hasAction = tile.action != null,
         hasDirect = tile.direct != null,
         directPermitted = tile.direct?.permitted(context) == true,
-        hasShizukuCommand = tile.shizukuCommand(true) != null,
+        hasShizukuCommand = tile.shizukuCommand(context, true) != null,
         shizuku = shizuku,
         hasPanel = tile.panelIntent() != null,
     )

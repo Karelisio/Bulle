@@ -10,9 +10,10 @@ class QsLogicTest {
     fun defaultOrderWhenEmpty() {
         val order = QsTileRegistry.resolveOrder(emptyList())
         assertEquals(QsTileRegistry.defaultOrder, order)
-        // Toutes les tuiles du registre ont un identifiant unique et figurent dans l'ordre par défaut.
-        assertEquals(QsTileRegistry.all.size, QsTileRegistry.all.map { it.id }.toSet().size)
-        assertEquals(QsTileRegistry.all.map { it.id }.toSet(), QsTileRegistry.defaultOrder.toSet())
+        // Identifiants uniques ; l'ordre par défaut ne contient que des tuiles du registre.
+        val ids = QsTileRegistry.all.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        assertTrue(ids.containsAll(QsTileRegistry.defaultOrder))
     }
 
     @Test

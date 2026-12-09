@@ -119,6 +119,31 @@
         <intent>
             <action android:name="android.settings.TETHER_SETTINGS" />
         </intent>
+        <!-- Tuiles façon MagicOS du Volet : intents implicites résolus avant lancement. -->
+        <intent>
+            <action android:name="android.provider.MediaStore.RECORD_SOUND" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.CAST_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.NIGHT_DISPLAY_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.DARK_THEME_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.REDUCE_BRIGHT_COLORS_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.BATTERY_SAVER_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.POWER_USAGE_SUMMARY" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.NFC_PAYMENT_SETTINGS" />
+        </intent>
     </queries>
 
     <application

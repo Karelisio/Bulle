@@ -4,7 +4,8 @@ import android.content.Context
 
 /**
  * Registre interne des tuiles. Pour ajouter une tuile : l'implémenter ([QsTile]) puis
- * l'inscrire dans [all] (et, si elle doit apparaître d'emblée, dans [defaultOrder]).
+ * l'inscrire dans [all] (et, si elle doit apparaître d'emblée, dans [defaultOrder] ; sinon
+ * l'utilisateur l'ajoute depuis l'éditeur de tuiles).
  */
 object QsTileRegistry {
     val all: List<QsTile> = listOf(
@@ -12,11 +13,14 @@ object QsTileRegistry {
         AirplaneTile, HotspotTile, LocationTile, NfcTile, AutoBrightnessTile, ScreenshotTile, LockTile,
         // Modules de Bulle (à ajouter depuis l'éditeur de tuiles).
         HaloQsTile, EdgesQsTile, StandbyQsTile,
-    )
+    ) + magicOsTiles // Tuiles façon MagicOS : absentes de l'ordre par défaut, à ajouter depuis l'éditeur.
 
     private val byId: Map<String, QsTile> = all.associateBy { it.id }
 
-    /** Ordre par défaut : les six premières forment la rangée du volet à demi ouvert. */
+    /**
+     * Ordre par défaut (sous-ensemble de [all]) : les six premières forment la rangée du volet
+     * à demi ouvert.
+     */
     val defaultOrder: List<String> = listOf(
         "wifi", "bluetooth", "data", "torch", "dnd", "rotation",
         "airplane", "hotspot", "location", "nfc", "auto_brightness", "screenshot", "lock",
