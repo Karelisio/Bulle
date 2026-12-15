@@ -30,7 +30,7 @@ enum class KarelisioApp(
     SOMNA("com.karelisio.somna", R.string.eco_somna, R.string.eco_somna_role, ExternalPreset(ExternalTemplate.PROGRESS, 0xFF9C8CFF.toInt())),
     EXIT("com.karelisio.exit", R.string.eco_exit, R.string.eco_exit_role, ExternalPreset(ExternalTemplate.CHRONOMETER, 0xFF5BD68A.toInt())),
     MAGO("com.karelisio.mago", R.string.eco_mago, R.string.eco_mago_role, ExternalPreset(ExternalTemplate.LIST, 0xFFFFA24D.toInt())),
-    ORBIT("com.karelisio.orbit", R.string.eco_orbit, R.string.eco_orbit_role, ExternalPreset(ExternalTemplate.COUNTDOWN, 0xFF6FB6FF.toInt())),
+    ORBIT("io.karelisio.orbit", R.string.eco_orbit, R.string.eco_orbit_role, ExternalPreset(ExternalTemplate.COUNTDOWN, 0xFF6FB6FF.toInt())),
     MIROIR("com.karelisio.miroir", R.string.eco_miroir, R.string.eco_miroir_role, ExternalPreset(ExternalTemplate.STANDARD, 0xFFC7A6FF.toInt())),
     RESERVE("com.karelisio.reserve", R.string.eco_reserve, R.string.eco_reserve_role, ExternalPreset(ExternalTemplate.LIST, 0xFFFFC14D.toInt())),
     VIGIE("com.karelisio.vigie", R.string.eco_vigie, R.string.eco_vigie_role, ExternalPreset(ExternalTemplate.STATUS, 0xFF4DD0C4.toInt())),

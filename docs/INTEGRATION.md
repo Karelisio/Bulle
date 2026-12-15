@@ -407,7 +407,7 @@ préréglage :
 | Somna | `com.karelisio.somna` | `progress` (coucher, réveil progressif) | `#9C8CFF` |
 | Exit | `com.karelisio.exit` | `chronometer` (temps sans cigarette) | `#5BD68A` |
 | Mago | `com.karelisio.mago` | `list` (courses) | `#FFA24D` |
-| Orbit | `com.karelisio.orbit` | `countdown` (prochain événement) | `#6FB6FF` |
+| Orbit | `io.karelisio.orbit` | `countdown` (prochain événement) | `#6FB6FF` |
 | Miroir | `com.karelisio.miroir` | `standard` (question du jour) | `#C7A6FF` |
 | Réserve | `com.karelisio.reserve` | `list` (prix du carburant) | `#FFC14D` |
 | Vigie | `com.karelisio.vigie` | `status` (serveur, conteneurs) | `#4DD0C4` |

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+**Correction**
+- Intégrations : Orbit est de nouveau détectée quand elle est installée (mauvais nom de paquet).
+
 ## 0.11.0
 **Volet : tuiles façon MagicOS**
 - 14 nouvelles tuiles à ajouter depuis l'éditeur (onglet « Ajouter ») : Son, Confort des yeux, Mal des transports, Projection sans fil, Capture vidéo, Mode sombre, Portefeuille, Mode eBook, Boule d'assistance, Contrôle de l'appareil, Économie d'énergie, Atténuation, Minuteur et Enregistreur.
