@@ -67,7 +67,8 @@ jobs:
           fi
 
       - name: Tests (lancement de l'appli)
-        run: ./gradlew --no-daemon testDebugUnitTest
+        # Miroir Google de Maven Central : repo1.maven.org renvoie des 429 aux runners.
+        run: ./gradlew --no-daemon testDebugUnitTest -Probolectric.repo=https://maven-central.storage-download.googleapis.com/maven2
 
       - name: Lint (échoue sur erreur)
         run: ./gradlew --no-daemon lintDebug
