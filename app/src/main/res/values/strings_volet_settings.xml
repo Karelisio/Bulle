@@ -81,4 +81,34 @@
     <string name="vset_cards_sample_app">Messages</string>
     <string name="vset_cards_sample_title">Colis livré</string>
     <string name="vset_cards_sample_text">Votre colis a été déposé dans votre boîte aux lettres. Merci de votre confiance et à bientôt.</string>
+    <!-- Assistant de détection des clés MagicOS -->
+    <string name="vset_qs_keys">Tuiles MagicOS</string>
+    <string name="vset_keys_open">Assistant de détection</string>
+    <string name="vset_keys_open_desc">Retrouve la clé MagicOS d\'une tuile (Shizuku requis)</string>
+    <string name="vset_keys_no_shizuku">Shizuku requis : installez et démarrez Shizuku pour retrouver la clé MagicOS d\'une tuile.</string>
+    <string name="vset_keys_choose">Choisissez la tuile dont il faut retrouver la clé.</string>
+    <string name="vset_keys_current">Clé : %1$s</string>
+    <string name="vset_keys_default">Clé par défaut : %1$s</string>
+    <string name="vset_keys_none">Aucune clé</string>
+    <string name="vset_keys_forget">Oublier la clé</string>
+    <string name="vset_keys_snapshot">Relevé des réglages…</string>
+    <string name="vset_keys_instruction">Basculez maintenant la fonction dans les réglages Android, puis revenez ici.</string>
+    <string name="vset_keys_open_setting">Ouvrir le réglage</string>
+    <string name="vset_keys_toggled">J\'ai basculé</string>
+    <string name="vset_keys_one">Ce réglage a changé :</string>
+    <string name="vset_keys_many">Plusieurs réglages ont changé : touchez celui de la fonction.</string>
+    <string name="vset_keys_change">%1$s → %2$s</string>
+    <string name="vset_keys_absent">absent</string>
+    <string name="vset_keys_use">Utiliser cette clé</string>
+    <string name="vset_keys_question">La fonction est-elle maintenant activée ?</string>
+    <string name="vset_keys_yes">Oui</string>
+    <string name="vset_keys_no">Non</string>
+    <string name="vset_keys_saved">Clé retenue : %1$s. La tuile l\'utilise désormais.</string>
+    <string name="vset_keys_done">Terminé</string>
+    <string name="vset_keys_retry">Recommencer</string>
+    <string name="vset_keys_other_tile">Changer de tuile</string>
+    <string name="vset_keys_err_shizuku">Shizuku n\'a pas répondu : vérifiez qu\'il est démarré et que Bulle y est autorisée.</string>
+    <string name="vset_keys_err_no_change">Aucun réglage n\'a changé : réessayez en basculant la fonction.</string>
+    <string name="vset_keys_err_missing">Ce réglage a été ajouté ou supprimé sans valeur exploitable : choisissez-en un autre ou recommencez.</string>
+    <string name="vset_keys_err_unsafe">Les valeurs de ce réglage ne peuvent pas être écrites sans risque : choisissez-en un autre ou recommencez.</string>
 </resources>

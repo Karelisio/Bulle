@@ -362,6 +362,8 @@ private fun QsTileView(
 ) {
     val state by remember(tile, context) { tile.observe(context) }.collectAsState(TileState())
     val haptic = LocalHapticFeedback.current
+    // Action échouée : double vibration sèche.
+    val reject = { haptic.performHapticFeedback(HapticFeedbackType.Reject) }
     val reduce = rememberReduceMotion()
     val scheme = MaterialTheme.colorScheme
     val active = state.active && state.known && !tile.stateless
@@ -391,7 +393,7 @@ private fun QsTileView(
     val bitmap = com.karelisio.bulle.ui.components.rememberCachedBitmap("qs:${tile.id}:$iconPx") { tile.loadIcon(context, iconPx) }
     val shizuku = remember(tile) { if (appTile != null) ShizukuShell.status() else ShizukuStatus.UNAVAILABLE }
 
-    val label = tile.labelText ?: stringResource(tile.label)
+    val label = tile.labelText ?: stringResource(tile.labelFor(state))
     val stateText = when {
         appTile != null -> if (shizuku != ShizukuStatus.UNAVAILABLE) appTile.appName
         else stringResource(R.string.volet_qs_app_hint_short)
@@ -433,11 +435,11 @@ private fun QsTileView(
                 onClickLabel = label,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    toggler.longPress(tile)
+                    toggler.longPress(tile, onFail = reject)
                 },
                 onClick = {
                     haptic.performHapticFeedback(if (active) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                    toggler.tap(tile, state)
+                    toggler.tap(tile, state, onFail = reject)
                     if (appTile != null && !reduce) {
                         scope.launch {
                             flash.snapTo(1f)
@@ -472,7 +474,7 @@ private fun QsTileView(
                     modifier = Modifier.size(22.dp),
                 )
             } else {
-                Icon(tile.icon, contentDescription = label, tint = iconTint, modifier = Modifier.size(22.dp))
+                Icon(tile.iconFor(state), contentDescription = label, tint = iconTint, modifier = Modifier.size(22.dp))
             }
             Column(
                 Modifier.graphicsLayer {

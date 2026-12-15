@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.0
+**Volet : tuiles façon MagicOS**
+- 14 nouvelles tuiles à ajouter depuis l'éditeur (onglet « Ajouter ») : Son, Confort des yeux, Mal des transports, Projection sans fil, Capture vidéo, Mode sombre, Portefeuille, Mode eBook, Boule d'assistance, Contrôle de l'appareil, Économie d'énergie, Atténuation, Minuteur et Enregistreur.
+- Son : sonnerie → vibreur → silencieux, icône et libellé selon le mode (l'accès Ne pas déranger est demandé pour le silencieux).
+- Mode sombre, Économie d'énergie, Atténuation : bascule réelle avec Shizuku, sinon ouverture du réglage. L'état affiché est relu sur le système.
+- Minuteur : ouvre le panneau Minuteur de Bulle dans l'île.
+- Portefeuille, Capture vidéo, Contrôle de l'appareil, Enregistreur : ouvrent l'appli installée (Honor, Huawei ou Google) ; tuile masquée si aucune n'est présente.
+- Appui long : réglage système de la tuile. Échec d'une action : double vibration sèche.
+
+**Assistant de détection (Shizuku requis)**
+- Réglages du Volet → Tuiles MagicOS : retrouve la clé d'une fonction MagicOS (confort des yeux, mode eBook, mal des transports, boule d'assistance) en comparant les réglages avant et après sa bascule dans Android. La tuile l'utilise ensuite pour basculer directement.
+- Sans clé ni Shizuku, ces tuiles ouvrent le réglage correspondant.
+
 ## 0.10.7
 **Correction**
 - Sélecteur de sortie intégré : choisir « Ce téléphone » avec des écouteurs connectés ne repasse plus aussitôt sur les écouteurs. Seul un appareil réellement branché ou connecté ensuite reprend le son.

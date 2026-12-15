@@ -378,7 +378,7 @@ object LocationTile : QsTile {
 }
 
 /** Tuile d'action ponctuelle : pas d'état, exécute une action de geste. */
-private abstract class ActionTile(type: ActionType) : QsTile {
+internal abstract class ActionTile(type: ActionType) : QsTile {
     override val action = GestureAction(type)
     override fun observe(context: Context): Flow<TileState> = kotlinx.coroutines.flow.flowOf(TileState())
 }
