@@ -43,11 +43,12 @@ class IslandTileService : TileService() {
         super.onClick()
         // Lu avant la réactivation : la tuile affichait « inactive » si le service ne tournait pas.
         val running = IslandAccessibilityService.running.value
-        if (!Reliability.isAccessibilityEnabled(this) && !Reliability.reenableAccessibility(this)) {
-            openApp()
-            return
-        }
-        MainScope().launch {
+        // Non différé : sans reliaison forcée, la réactivation n'attend rien et l'appli s'ouvre aussitôt.
+        MainScope().launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            if (!Reliability.isAccessibilityEnabled(this@IslandTileService) && !Reliability.reenableAccessibility(this@IslandTileService)) {
+                openApp()
+                return@launch
+            }
             SettingsRepository.update(this@IslandTileService) { it.copy(islandEnabled = nextEnabled(running, it.islandEnabled)) }
         }
     }

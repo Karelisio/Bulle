@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.2
+**Fiabilité (audit)**
+- Île : (dés)activer un module, à la main ou par une règle automatique, ne relance plus les autres modules. Le contenu en cours ne se ré-étend plus tout seul et le Halo ne repulse plus.
+- Île : si le système refuse la zone tactile au démarrage, Bulle réessaie après 1, 2 et 3 s. L'île n'attend plus son prochain redimensionnement pour redevenir touchable.
+- Réactivation de l'accessibilité (bannière du Volet, écran Fiabilité) : le service est toujours recoché, même si le système gèle Bulle pendant la reliaison.
+- Changement de launcher ou de clavier pris en compte dès l'allumage suivant de l'écran.
+- Diagnostic : la raison de masquage est effacée à l'arrêt du service.
+
 ## 0.11.1
 **Correction**
 - Intégrations : Orbit est de nouveau détectée quand elle est installée (mauvais nom de paquet).

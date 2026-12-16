@@ -37,9 +37,11 @@ object Reliability {
 
     /**
      * Réactive le service d'accessibilité (nécessite WRITE_SECURE_SETTINGS).
-     * Avec [forceRebind], le retire puis le remet pour forcer le système à le relier.
+     * Avec [forceRebind], le retire puis le remet après un délai pour forcer le système à le relier,
+     * et ne rend la main qu'une fois le service recoché : un processus gelé ou tué pendant le délai
+     * (MagicOS) laissait sinon l'accessibilité décochée.
      */
-    fun reenableAccessibility(context: Context, forceRebind: Boolean = false): Boolean {
+    suspend fun reenableAccessibility(context: Context, forceRebind: Boolean = false): Boolean {
         if (!canWriteSecureSettings(context)) return false
         return try {
             val cr = context.contentResolver
@@ -48,19 +50,18 @@ object Reliability {
             val others = Settings.Secure.getString(cr, key).orEmpty()
                 .split(':')
                 .filter { it.isNotBlank() && ComponentName.unflattenFromString(it) != me }
-            val enable = {
-                runCatching {
-                    Settings.Secure.putString(cr, key, (others + me.flattenToString()).joinToString(":"))
-                    Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-                }.onFailure { Log.w(TAG, "Réactivation refusée", it) }
-            }
             if (forceRebind) {
-                // Retrait puis remise différée : deux écritures immédiates peuvent être fusionnées
-                // par l'observateur du système, qui ne relierait alors jamais le service.
+                // Deux écritures immédiates peuvent être fusionnées par l'observateur du système,
+                // qui ne relierait alors jamais le service : d'où le délai.
                 Settings.Secure.putString(cr, key, others.joinToString(":"))
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ enable() }, REBIND_DELAY_MS)
+                try {
+                    kotlinx.coroutines.delay(REBIND_DELAY_MS)
+                } finally {
+                    // Même annulé, on remet le service : ne jamais le laisser décoché.
+                    enable(cr, key, others, me)
+                }
             } else {
-                enable()
+                enable(cr, key, others, me)
             }
             true
         } catch (e: SecurityException) {
@@ -69,34 +70,9 @@ object Reliability {
         }
     }
 
-    /**
-     * Comme [reenableAccessibility], mais attend la seconde écriture de la reliaison forcée :
-     * l'appelant (receiver en goAsync, worker) ne rend la main qu'une fois le service recoché.
-     * Sinon, un processus gelé ou tué pendant le délai laissait l'accessibilité décochée.
-     */
-    suspend fun reenableAccessibilityAwait(context: Context, forceRebind: Boolean = false): Boolean {
-        if (!forceRebind) return reenableAccessibility(context)
-        if (!canWriteSecureSettings(context)) return false
-        return try {
-            val cr = context.contentResolver
-            val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            val me = accessibilityComponent(context)
-            val others = Settings.Secure.getString(cr, key).orEmpty()
-                .split(':')
-                .filter { it.isNotBlank() && ComponentName.unflattenFromString(it) != me }
-            Settings.Secure.putString(cr, key, others.joinToString(":"))
-            try {
-                kotlinx.coroutines.delay(REBIND_DELAY_MS)
-            } finally {
-                // Même annulé, on remet le service : ne jamais le laisser décoché.
-                Settings.Secure.putString(cr, key, (others + me.flattenToString()).joinToString(":"))
-                Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-            }
-            true
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Réactivation refusée", e)
-            false
-        }
+    private fun enable(cr: android.content.ContentResolver, key: String, others: List<String>, me: ComponentName) {
+        Settings.Secure.putString(cr, key, (others + me.flattenToString()).joinToString(":"))
+        Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
     }
 
     /**

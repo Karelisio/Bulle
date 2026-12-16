@@ -36,22 +36,20 @@ class ContentHub(
 
     private val dismissed = MutableStateFlow<Set<String>>(emptySet())
 
-    private val raw = env.settings
-        .map { s -> registry.modules.filter { it.isEnabled(s) } }
-        .distinctUntilChanged { a, b -> a.map { it.id } == b.map { it.id } }
-        .flatMapLatest { modules ->
-            if (modules.isEmpty()) {
+    // Chaque module ne suit que son propre interrupteur : (dés)activer un module, à la main ou par
+    // une règle, ne relance pas les autres (sinon leurs contenus repassaient par « vide » et
+    // revenaient comme nouveaux : pulsation et extension automatique à tort).
+    private val raw = registry.modules.map { m ->
+        env.settings.map { m.isEnabled(it) }.distinctUntilChanged().flatMapLatest { enabled ->
+            if (!enabled) {
                 flowOf(emptyList())
             } else {
-                combine(
-                    modules.map { m ->
-                        m.contents(env)
-                            .onStart { emit(emptyList()) }
-                            .catch { emit(emptyList()) }
-                    },
-                ) { lists -> lists.flatMap { it } }
+                m.contents(env)
+                    .onStart { emit(emptyList()) }
+                    .catch { emit(emptyList()) }
             }
         }
+    }.let { flows -> if (flows.isEmpty()) flowOf(emptyList()) else combine(flows) { lists -> lists.flatMap { it } } }
         // Un contenu balayé qui disparaît de sa source peut revenir plus tard.
         .onEach { list -> val keys = list.mapTo(HashSet()) { it.key }; dismissed.update { it intersect keys } }
 

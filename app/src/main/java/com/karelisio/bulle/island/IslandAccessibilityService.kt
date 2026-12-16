@@ -63,6 +63,11 @@ class IslandAccessibilityService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) {
             // Mise en veille : Deck, panneaux et bulles dépliées se referment.
             if (intent.action == Intent.ACTION_SCREEN_OFF) controller?.let { it.closePanel(); it.collapse() }
+            // Launcher ou clavier changés depuis le démarrage du service : relus à chaque allumage.
+            if (intent.action == Intent.ACTION_SCREEN_ON) {
+                HomeApp.refresh(context)
+                ForegroundApp.refreshInputMethods(context)
+            }
             syncScreenActive()
             refreshLock()
         }

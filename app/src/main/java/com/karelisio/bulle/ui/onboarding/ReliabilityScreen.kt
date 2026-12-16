@@ -108,7 +108,10 @@ fun ReliabilityScreen(onBack: () -> Unit) {
     val refused = stringResource(R.string.rel_reenable_failed)
 
     fun reenable() {
-        val ok = Reliability.reenableAccessibility(context, forceRebind = true)
+        // Retour immédiat (même condition que la réactivation) ; l'écriture se poursuit dans la portée
+        // du processus pour ne pas laisser le service décoché si l'on quitte l'écran pendant le délai.
+        val ok = Reliability.canWriteSecureSettings(context)
+        if (ok) kotlinx.coroutines.MainScope().launch { Reliability.reenableAccessibility(context.applicationContext, forceRebind = true) }
         haptic.performHapticFeedback(if (ok) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
         scope.launch {
             snackbar.showSnackbar(if (ok) reenabled else refused)
