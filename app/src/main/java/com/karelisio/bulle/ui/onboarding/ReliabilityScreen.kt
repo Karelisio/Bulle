@@ -292,7 +292,8 @@ fun ReliabilityScreen(onBack: () -> Unit) {
 private fun IslandJournalCard(snackbar: SnackbarHostState, modifier: Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val entries by com.karelisio.bulle.island.IslandLog.entries.collectAsStateWithLifecycle()
+    val entries by com.karelisio.bulle.island.IslandLog.entries
+        .collectAsStateWithLifecycle(remember { com.karelisio.bulle.island.IslandLog.snapshot() })
     val copied = stringResource(R.string.journal_copied)
     Card(
         shape = MaterialTheme.shapes.extraLarge,

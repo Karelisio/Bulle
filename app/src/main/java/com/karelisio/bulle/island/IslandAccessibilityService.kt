@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import com.karelisio.bulle.core.settings.BulleSettings
 import com.karelisio.bulle.core.settings.SettingsRepository
 import com.karelisio.bulle.island.ui.IslandScene
@@ -49,6 +50,8 @@ class IslandAccessibilityService : AccessibilityService() {
     private var fullscreenJob: kotlinx.coroutines.Job? = null
     private val fullscreenFlips = ArrayDeque<Long>()
     private var fullscreenUnstable = false
+    /** Dimensions d'écran pour la détection du plein écran, rafraîchies à chaque [screenTick] par le collecteur de géométrie. */
+    private var screenInfo: ScreenInfo? = null
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
@@ -84,6 +87,7 @@ class IslandAccessibilityService : AccessibilityService() {
         fullscreenFlips.clear()
         fullscreenUnstable = false
         windowListWorks = false
+        screenInfo = null
         _running.value = true
         Reliability.ensureRunning(this)
         syncScreenActive()
@@ -122,7 +126,7 @@ class IslandAccessibilityService : AccessibilityService() {
                 screenTick,
             ) { p, _ -> p }
                 .collect { (tweak, size, margin) ->
-                    val info = CutoutLocator.screenInfo(this@IslandAccessibilityService)
+                    val info = CutoutLocator.screenInfo(this@IslandAccessibilityService).also { screenInfo = it }
                     val g = CutoutLocator.geometry(info, tweak, size, margin)
                     c.updateScreen { it.copy(geometry = g, landscape = info.width > info.height) }
                 }
@@ -160,7 +164,7 @@ class IslandAccessibilityService : AccessibilityService() {
      * contrôles espacés. Garde-fou : si la détection oscille, elle est coupée pour cette session
      * (l'île reste affichée plutôt que de scintiller).
      */
-    private fun refreshFullscreen() {
+    private fun refreshFullscreen(windows: List<AccessibilityWindowInfo>? = null) {
         val c = controller ?: return
         if (fullscreenUnstable) return
         // Dialogue système ouvert par Bulle (sélecteur de sortie audio) : il masque la barre d'état
@@ -170,7 +174,7 @@ class IslandAccessibilityService : AccessibilityService() {
             fullscreenJob = null
             return
         }
-        val visible = detectStatusBar() ?: return
+        val visible = detectStatusBar(windows ?: readWindows()) ?: return
         if (visible) windowListWorks = true
         // Tant que la barre d'état n'a jamais été repérée, le signal n'est pas fiable sur cet appareil.
         if (!windowListWorks) return
@@ -182,9 +186,9 @@ class IslandAccessibilityService : AccessibilityService() {
             // Anti-rebond : pendant les transitions, la barre peut manquer un instant.
             fullscreenJob = scope.launch {
                 delay(600)
-                if (detectStatusBar() != false) return@launch
+                if (detectStatusBar(readWindows()) != false) return@launch
                 delay(600)
-                if (detectStatusBar() == false) setStatusBarVisible(c, false)
+                if (detectStatusBar(readWindows()) == false) setStatusBarVisible(c, false)
             }
         }
     }
@@ -205,10 +209,13 @@ class IslandAccessibilityService : AccessibilityService() {
         c.updateScreen { it.copy(statusBarVisible = visible) }
     }
 
-    private fun detectStatusBar(): Boolean? {
-        val info = CutoutLocator.screenInfo(this)
-        return FullscreenDetector.statusBarVisible(this, info.width, info.statusBarHeight)
+    private fun detectStatusBar(windows: List<AccessibilityWindowInfo>?): Boolean? {
+        val info = screenInfo ?: CutoutLocator.screenInfo(this).also { screenInfo = it }
+        return FullscreenDetector.statusBarVisible(windows, info.width, info.statusBarHeight)
     }
+
+    /** Liste des fenêtres (appel IPC) : lue une fois par événement, null si indisponible. */
+    private fun readWindows(): List<AccessibilityWindowInfo>? = runCatching { windows }.getOrNull()
 
     private fun refreshLock() {
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
@@ -229,8 +236,12 @@ class IslandAccessibilityService : AccessibilityService() {
             }
             // Les changements de nos propres fenêtres (animations de l'île, volet) ne disent rien
             // de la barre d'état : les ignorer évite une boucle masquage ↔ affichage.
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED ->
-                if (!FullscreenDetector.isOwnOverlay(this, event.windowId)) refreshFullscreen()
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+                // Rien à faire sans île ou détection coupée : pas d'appel IPC pour rien.
+                if (controller == null || fullscreenUnstable) return
+                val windows = if (event.windowId >= 0) readWindows() else null
+                if (!FullscreenDetector.isOwnOverlay(windows, event.windowId)) refreshFullscreen(windows)
+            }
         }
     }
 
