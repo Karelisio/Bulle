@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.4
+**Publication**
+- Chaîne de build commune à toutes les applis : tests, lint et APK vérifiés en parallèle, release publiée sans recompiler.
+
 ## 0.11.3
 **Volet**
 - Retour prédictif : le panneau rétrécit enfin en suivant le geste Retour.
