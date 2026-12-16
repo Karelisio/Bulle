@@ -5,6 +5,7 @@ import com.karelisio.bulle.island.ui.IslandTextScaleRange
 import com.karelisio.bulle.modules.alerts.AlertStyle
 import com.karelisio.bulle.modules.deck.DeckSettings
 import com.karelisio.bulle.modules.deck.DeckTab
+import com.karelisio.bulle.modules.volet.settings.VoletSettingsBounds
 
 /**
  * Bornes des réglages numériques, alignées sur les curseurs de l'appli.
@@ -24,15 +25,7 @@ object SettingsBounds {
     val EXTRA_WIDTH_DP = -30f..120f
     val EXTRA_HEIGHT_DP = -12f..30f
 
-    /** Hauteur des zones du Volet : 0 = auto, sinon 12 – 64 dp. */
-    const val VOLET_TRIGGER_MIN = 12f
-    const val VOLET_TRIGGER_MAX = 64f
-    val VOLET_EDGE_DP = 0f..64f
-    /** Hauteur des zones du Volet en paysage : 0 (coupées) à 48 dp. */
-    val VOLET_LANDSCAPE_DP = 0f..48f
-    val VOLET_BLUR_DP = 0f..80f
-    val VOLET_SCRIM = 0.2f..0.95f
-    val VOLET_CORNER_DP = 8f..40f
+    /** Bornes du Volet : celles de [VoletSettingsBounds], sauf le nombre de tuiles. */
     val VOLET_TILES = 4..6
 
     /** Seuils de batterie faible acceptés (en %). */
@@ -56,6 +49,7 @@ private fun Long.isArgb() = this in 0L..SettingsBounds.MAX_ARGB
 fun BulleSettings.sanitized(): BulleSettings {
     val d = BulleSettings()
     val b = SettingsBounds
+    val v = VoletSettingsBounds
     return copy(
         position = position.copy(
             offsetXDp = position.offsetXDp.clamp(b.OFFSET_X_DP, d.position.offsetXDp),
@@ -76,15 +70,15 @@ fun BulleSettings.sanitized(): BulleSettings {
         volet = volet.copy(
             triggerHeightDp = volet.triggerHeightDp.let { h ->
                 when {
-                    h.isNaN() || h < b.VOLET_TRIGGER_MIN -> 0f
-                    else -> h.coerceAtMost(b.VOLET_TRIGGER_MAX)
+                    h.isNaN() || h < v.TRIGGER_MIN -> 0f
+                    else -> h.coerceAtMost(v.TRIGGER_MAX)
                 }
             },
-            edgeInsetDp = volet.edgeInsetDp.clamp(b.VOLET_EDGE_DP, d.volet.edgeInsetDp),
-            landscapeTriggerHeightDp = volet.landscapeTriggerHeightDp.clamp(b.VOLET_LANDSCAPE_DP, d.volet.landscapeTriggerHeightDp),
-            blurRadiusDp = volet.blurRadiusDp.clamp(b.VOLET_BLUR_DP, d.volet.blurRadiusDp),
-            scrimOpacity = volet.scrimOpacity.clamp(b.VOLET_SCRIM, d.volet.scrimOpacity),
-            cornerRadiusDp = volet.cornerRadiusDp.clamp(b.VOLET_CORNER_DP, d.volet.cornerRadiusDp),
+            edgeInsetDp = volet.edgeInsetDp.clamp(0f..v.EDGE_MAX, d.volet.edgeInsetDp),
+            landscapeTriggerHeightDp = volet.landscapeTriggerHeightDp.clamp(0f..v.LANDSCAPE_MAX, d.volet.landscapeTriggerHeightDp),
+            blurRadiusDp = volet.blurRadiusDp.clamp(0f..v.BLUR_MAX, d.volet.blurRadiusDp),
+            scrimOpacity = volet.scrimOpacity.clamp(v.SCRIM_MIN..v.SCRIM_MAX, d.volet.scrimOpacity),
+            cornerRadiusDp = volet.cornerRadiusDp.clamp(v.CORNER_MIN..v.CORNER_MAX, d.volet.cornerRadiusDp),
             collapsedTileCount = volet.collapsedTileCount.coerceIn(b.VOLET_TILES),
             tiles = volet.tiles.distinct(),
         ),

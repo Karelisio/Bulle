@@ -171,7 +171,7 @@ class ShellUserService : Binder() {
         // Lecture de la sortie dans un fil à part : une commande qui ne ferme jamais sa sortie
         // ne doit pas bloquer le service au-delà du délai maximal.
         val output = StringBuilder()
-        val reader = Thread { runCatching { p.inputStream.bufferedReader().use { output.append(it.readText()) } } }
+        val reader = Thread { runCatching { p.inputStream.bufferedReader().use { it.readText() }.let { synchronized(output) { output.append(it) } } } }
         reader.start()
         if (!p.waitFor(10, TimeUnit.SECONDS)) {
             p.destroyForcibly()

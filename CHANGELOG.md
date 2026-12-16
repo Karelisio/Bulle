@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.3
+**Volet**
+- Retour prédictif : le panneau rétrécit enfin en suivant le geste Retour.
+- Zone de déclenchement refusée par le système : plus de fenêtre fantôme laissée à chaque nouvel essai.
+
+**Batterie**
+- Détection du plein écran plus légère : une seule lecture des fenêtres par événement, aucune quand l'île est absente.
+- Historique du Volet coupé : sa base n'est plus ouverte du tout.
+- Journal de l'île : plus de copie des 300 lignes à chaque message quand l'écran Fiabilité est fermé.
+
+**Nettoyage**
+- Code mort retiré, bornes du Volet tirées d'une seule source, accès aux services système (point d'accès, sortie audio) mis en commun.
+- Lecture d'un réglage via Shizuku : la clé est vérifiée avant la commande, comme pour l'écriture.
+
 ## 0.11.2
 **Fiabilité (audit)**
 - Île : (dés)activer un module, à la main ou par une règle automatique, ne relance plus les autres modules. Le contenu en cours ne se ré-étend plus tout seul et le Halo ne repulse plus.

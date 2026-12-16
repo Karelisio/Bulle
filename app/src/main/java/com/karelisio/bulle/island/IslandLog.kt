@@ -2,9 +2,9 @@ package com.karelisio.bulle.island
 
 import android.os.SystemClock
 import android.util.Log
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onSubscription
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,14 +24,28 @@ object IslandLog {
     private val TIME = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT) }
     private val buffer = ArrayDeque<Entry>(MAX)
     private val _entries = MutableStateFlow<List<Entry>>(emptyList())
-    val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
+    /**
+     * Lignes, à observer. La copie de la liste n'est publiée qu'avec un observateur (écran Fiabilité) ;
+     * un nouvel observateur reçoit d'abord l'état à jour. Lecture ponctuelle : [snapshot].
+     */
+    val entries: Flow<List<Entry>> = _entries.onSubscription { publish() }
+
+    /** Copie des lignes actuelles. */
+    @Synchronized
+    fun snapshot(): List<Entry> = buffer.toList()
+
+    @Synchronized
+    private fun publish() {
+        _entries.value = buffer.toList()
+    }
 
     @Synchronized
     fun log(message: String) {
         val e = Entry(System.currentTimeMillis(), SystemClock.uptimeMillis(), message)
         if (buffer.size == MAX) buffer.removeFirst()
         buffer.addLast(e)
-        _entries.value = buffer.toList()
+        // Sans observateur, pas de copie des 300 lignes à chaque message (service actif 24 h/24).
+        if (_entries.subscriptionCount.value > 0) _entries.value = buffer.toList()
         Log.d(TAG, message)
         scheduleSave()
     }
@@ -60,7 +74,7 @@ object IslandLog {
             val current = buffer.toList()
             buffer.clear()
             (previous + current).takeLast(MAX).forEach(buffer::addLast)
-            _entries.value = buffer.toList()
+            if (_entries.subscriptionCount.value > 0) _entries.value = buffer.toList()
         }
     }
 
@@ -95,7 +109,7 @@ object IslandLog {
     }
 
     /** Texte complet, pour copier-coller. */
-    fun dump(): String = entries.value.joinToString("\n") { it.format() }
+    fun dump(): String = snapshot().joinToString("\n") { it.format() }
 
     /** Catégorie d'une ligne (filtres de l'écran Fiabilité). */
     enum class Category { ISLAND, VOLET, AUDIO, SHIZUKU, HALO, EDGES, STANDBY }

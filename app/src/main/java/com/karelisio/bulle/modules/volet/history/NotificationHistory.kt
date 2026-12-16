@@ -83,7 +83,7 @@ object NotificationHistory {
     fun dao(context: Context): NotificationHistoryDao = BulleDatabase.get(context).notificationHistoryDao()
 
     /**
-     * Démarre l'écoute de [NotificationRepository.events] dans [scope]. Purge au démarrage,
+     * Démarre l'écoute de [NotificationRepository.events] dans [scope]. Purge dès que l'historique est activé,
      * puis au plus toutes les 6 h lors d'une insertion. Renvoie le Job (à annuler à l'arrêt).
      */
     fun start(context: Context, scope: CoroutineScope, settingsFlow: Flow<VoletSettings>): Job {
@@ -94,8 +94,18 @@ object NotificationHistory {
         job?.cancel()
         return scope.launch(Dispatchers.IO) {
             val enabled = AtomicBoolean(false)
-            launch { settingsFlow.collect { enabled.set(it.enabled && it.historyEnabled) } }
-            launch { purge(app) }
+            launch {
+                var purged = false
+                settingsFlow.collect {
+                    val on = it.enabled && it.historyEnabled
+                    enabled.set(on)
+                    // Purge au premier passage à « activé » : historique coupé = base jamais ouverte.
+                    if (on && !purged) {
+                        purged = true
+                        launch { purge(app) }
+                    }
+                }
+            }
             NotificationRepository.events.filterIsInstance<NotificationEvent.Posted>().collect { event ->
                 if (!enabled.get() || event.sbn.packageName == app.packageName) return@collect
                 runCatching { record(app, candidateOf(event.sbn)) }

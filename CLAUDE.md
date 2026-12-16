@@ -5,7 +5,7 @@ Commentaires, chaînes et commits en français. Version dans `VERSION` (X.Y.Z), 
 
 ## Build et release
 - Vérification : `./gradlew assembleRelease lint testDebugUnitTest` (le SDK local se déclare dans `local.properties`, ignoré par git).
-- Le workflow `.github/workflows/build.yml` teste chaque PR et publie la Release sur push `main` quand le tag `vVERSION` n'existe pas : incrémenter `VERSION` + CHANGELOG avant la fusion.
+- Le workflow `.github/workflows/build.yml` teste chaque PR et publie la Release sur push `main` quand le tag `vVERSION` n'existe pas : incrémenter `VERSION` + CHANGELOG avant la fusion. À la fusion (commit de fusion identique à la PR), l'APK signé du dernier build vert de la PR est publié sans rebuild ; sinon build complet.
 
 ## Volet — réglages rapides (`modules/volet/qs`)
 - Une tuile implémente `QsTile` ; le toucher passe par `ToggleChooser` (ACTION > DIRECT > SHIZUKU > GRANT > PANEL > SETTINGS), exécuté par `QsToggler`.

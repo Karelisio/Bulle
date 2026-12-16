@@ -212,7 +212,10 @@ class TriggerStrips(private val context: Context, private val listener: StripLis
                 win.params.height = r.height
                 win.params.x = r.x
                 win.params.y = r.y
-                if (!win.showView(v)) return@also
+                if (!win.showView(v)) {
+                    win.destroy() // sinon son cycle de vie Compose resterait CREATED à chaque nouvel essai
+                    return@also
+                }
                 views[i] = v
                 windows[i] = win
             }
@@ -245,6 +248,9 @@ class VoletPanelWindow(context: Context) : OverlayWindow(
     private val wm = context.getSystemService(WindowManager::class.java)
     private var lastBlur = -1
     private var backCallback: OnBackInvokedCallback? = null
+
+    /** Rappel de Retour propre ([registerBack]) : seul actif, pour que l'animation suive le geste. */
+    override val handlesBackItself get() = true
 
     /** Retour prédictif : progression du geste (0 – 1). */
     var onBackProgress: (Float) -> Unit = {}
