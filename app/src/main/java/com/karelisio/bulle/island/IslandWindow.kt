@@ -121,11 +121,25 @@ class IslandWindow(private val context: Context) {
         displayWin.params.flags = (displayWin.params.flags or LP.FLAG_NOT_TOUCHABLE) and LP.FLAG_WATCH_OUTSIDE_TOUCH.inv()
         displayWin.commit()
         if (!touchWin.isShown && !touchWin.showView(TouchForwarder(context))) {
-            // Fenêtre tactile refusée : on retentera à la prochaine mise à jour (sinon l'île
-            // resterait affichée mais insensible au toucher).
-            IslandLog.log("Zone tactile refusée par le système, nouvel essai à la prochaine mise à jour")
+            // Fenêtre tactile refusée : nouveaux essais espacés (et à la prochaine mise à jour),
+            // sinon l'île resterait affichée mais insensible au toucher jusqu'à son prochain redimensionnement.
+            IslandLog.log("Zone tactile refusée par le système, nouvel essai")
             appliedStable = null
+            retryTouch(1)
         }
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var touchRetryPending = false
+
+    private fun retryTouch(attempt: Int) {
+        if (touchRetryPending || attempt > TOUCH_RETRIES) return
+        touchRetryPending = true
+        handler.postDelayed({
+            touchRetryPending = false
+            if (appliedStable != null || !stable) return@postDelayed
+            if (touchWin.showView(TouchForwarder(context))) appliedStable = true else retryTouch(attempt + 1)
+        }, TOUCH_RETRY_MS * attempt)
     }
 
     private fun ensureClassicMode() {
@@ -140,12 +154,8 @@ class IslandWindow(private val context: Context) {
         displayWin.setFocusable(focusable, showKeyboard)
     }
 
-    fun hide() {
-        touchWin.hide()
-        displayWin.hide()
-    }
-
     fun destroy() {
+        handler.removeCallbacksAndMessages(null)
         touchWin.destroy()
         displayWin.destroy()
     }
@@ -166,5 +176,10 @@ class IslandWindow(private val context: Context) {
             e.recycle()
             return true
         }
+    }
+
+    private companion object {
+        const val TOUCH_RETRIES = 3
+        const val TOUCH_RETRY_MS = 1_000L
     }
 }

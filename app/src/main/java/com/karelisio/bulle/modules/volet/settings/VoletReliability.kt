@@ -16,6 +16,7 @@ import com.karelisio.bulle.island.IslandAccessibilityService
 import com.karelisio.bulle.notifications.NotificationRepository
 import com.karelisio.bulle.system.Reliability
 import com.karelisio.bulle.ui.MainActivity
+import kotlinx.coroutines.launch
 
 /** Problème de fiabilité qui empêche le Volet de fonctionner. */
 enum class VoletIssue {
@@ -109,11 +110,18 @@ object VoletReliability {
      * ouvre la page système concernée. Utilisé par la bannière.
      */
     fun fix(context: Context, issue: VoletIssue) {
-        if (isAccessibility(issue) &&
-            Reliability.reenableAccessibility(context, forceRebind = issue == VoletIssue.ACCESSIBILITY_KILLED)
-        ) {
-            return
+        // Portée du processus : quitter l'écran pendant la reliaison forcée ne l'interrompt pas.
+        kotlinx.coroutines.MainScope().launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            if (isAccessibility(issue) &&
+                Reliability.reenableAccessibility(context.applicationContext, forceRebind = issue == VoletIssue.ACCESSIBILITY_KILLED)
+            ) {
+                return@launch
+            }
+            openFix(context, issue)
         }
+    }
+
+    private fun openFix(context: Context, issue: VoletIssue) {
         val intent = fixIntent(context, issue).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             context.startActivity(intent)

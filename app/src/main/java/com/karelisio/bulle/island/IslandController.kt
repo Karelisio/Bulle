@@ -343,7 +343,11 @@ class IslandController(
     }
 
     /** À appeler quand l'île s'arrête. */
-    fun release() = rules.stop()
+    fun release() {
+        rules.stop()
+        // Le diagnostic ne doit pas garder la raison de masquage d'une île arrêtée.
+        _hiddenReason.value = null
+    }
 
     /**
      * Passe au contenu suivant (+1) ou précédent (-1). [keepExpanded] : la vue étendue suit.
