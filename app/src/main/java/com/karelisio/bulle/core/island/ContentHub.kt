@@ -66,7 +66,7 @@ class ContentHub(
         }
 
     /** État du mode focus vu par l'île (indicateur, diagnostic). */
-    val focusState: StateFlow<FocusState> = focus.stateIn(env.scope, SharingStarted.Eagerly, FocusState.Off)
+    private val focusState: StateFlow<FocusState> = focus.stateIn(env.scope, SharingStarted.Eagerly, FocusState.Off)
 
     val contents: StateFlow<List<IslandContent>> = combine(alive, focusState, FocusLogic::visible)
         .distinctUntilChanged()

@@ -3,6 +3,7 @@ package com.karelisio.bulle.modules.volet.qs
 import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -22,6 +23,7 @@ object TetherShell {
     private const val SHELL_PACKAGE = "com.android.shell"
     private const val LISTENER = "android.net.IIntResultListener"
     private const val TETHER_ERROR_NO_ERROR = 0
+    private const val WIFI_MANAGER = "android.net.wifi.IWifiManager"
 
     fun command(enable: Boolean) = "$PREFIX wifi ${if (enable) "on" else "off"}"
 
@@ -52,18 +54,11 @@ object TetherShell {
 
     /** État du point d'accès lu dans le service Wi-Fi (processus shell) ; (0, « state N ») ou (-1, raison). */
     fun state(): Pair<Int, String> = try {
-        val binder = Class.forName("android.os.ServiceManager")
-            .getMethod("getService", String::class.java)
-            .invoke(null, "wifi") as? IBinder
-            ?: return -1 to "service wifi introuvable"
-        val wifi = Class.forName("android.net.wifi.IWifiManager\$Stub")
-            .getMethod("asInterface", IBinder::class.java)
-            .invoke(null, binder)!!
+        val wifi = systemService("wifi", WIFI_MANAGER) ?: return -1 to "service wifi introuvable"
         val s = wifi.javaClass.getMethod("getWifiApEnabledState").invoke(wifi) as Int
         0 to "state $s"
     } catch (t: Throwable) {
-        val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
-        -1 to "${cause.javaClass.simpleName}: ${cause.message}"
+        reflectionFailure(t)
     }
 
     /** Nom du réseau et appareils connectés (mini-panneau de la tuile). */
@@ -73,12 +68,7 @@ object TetherShell {
     fun info(): Pair<Int, String> {
         val lines = mutableListOf<String>()
         runCatching {
-            val binder = Class.forName("android.os.ServiceManager")
-                .getMethod("getService", String::class.java)
-                .invoke(null, "wifi") as IBinder
-            val wifi = Class.forName("android.net.wifi.IWifiManager\$Stub")
-                .getMethod("asInterface", IBinder::class.java)
-                .invoke(null, binder)!!
+            val wifi = systemService("wifi", WIFI_MANAGER) ?: return@runCatching
             runCatching { lines += "state=" + wifi.javaClass.getMethod("getWifiApEnabledState").invoke(wifi) }
             runCatching {
                 val config = wifi.javaClass.getMethod("getSoftApConfiguration").invoke(wifi)!!
@@ -147,17 +137,10 @@ object TetherShell {
 
     /** Active ou coupe le point d'accès ; (0, message) si le service l'accepte, (-1, raison) sinon. */
     fun run(enable: Boolean): Pair<Int, String> = try {
-        val binder = Class.forName("android.os.ServiceManager")
-            .getMethod("getService", String::class.java)
-            .invoke(null, "tethering") as? IBinder
+        val connector = systemService("tethering", "android.net.ITetheringConnector")
             ?: return -1 to "service tethering introuvable"
-        val connector = Class.forName("android.net.ITetheringConnector\$Stub")
-            .getMethod("asInterface", IBinder::class.java)
-            .invoke(null, binder)!!
         val result = ResultBinder()
-        val listener = Class.forName("$LISTENER\$Stub")
-            .getMethod("asInterface", IBinder::class.java)
-            .invoke(null, result)
+        val listener = asInterface(LISTENER, result)
         val method = connector.javaClass.methods.first { it.name == if (enable) "startTethering" else "stopTethering" }
         val args = plan(method.parameterTypes.map { it.name }).map { arg ->
             when (arg) {
@@ -176,8 +159,7 @@ object TetherShell {
             else -> -1 to "erreur de partage $code"
         }
     } catch (t: Throwable) {
-        val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
-        -1 to "${cause.javaClass.simpleName}: ${cause.message}"
+        reflectionFailure(t)
     }
 
     /** Requête de partage Wi-Fi, sans vérification d'abonnement ni écran du système. */
@@ -226,4 +208,22 @@ object TetherShell {
             else -> super.onTransact(code, data, reply, flags)
         }
     }
+}
+
+/** Interface `<interface>$Stub.asInterface(binder)` d'un service système, atteinte par réflexion. */
+internal fun asInterface(iface: String, binder: IBinder): Any =
+    Class.forName("$iface\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, binder)!!
+
+/** Service système (processus shell) vu par son interface ; null s'il n'est pas publié. */
+internal fun systemService(name: String, iface: String): Any? {
+    val binder = Class.forName("android.os.ServiceManager")
+        .getMethod("getService", String::class.java)
+        .invoke(null, name) as? IBinder ?: return null
+    return asInterface(iface, binder)
+}
+
+/** Échec d'un appel par réflexion : (-1, « Classe: message ») avec la cause réelle. */
+internal fun reflectionFailure(t: Throwable): Pair<Int, String> {
+    val cause = (t as? InvocationTargetException)?.targetException ?: t
+    return -1 to "${cause.javaClass.simpleName}: ${cause.message}"
 }

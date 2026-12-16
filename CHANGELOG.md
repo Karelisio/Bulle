@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.3
+**Nettoyage**
+- Code mort retiré, bornes du Volet tirées d'une seule source, accès aux services système (point d'accès, sortie audio) mis en commun.
+- Lecture d'un réglage via Shizuku : la clé est vérifiée avant la commande, comme pour l'écriture.
+
 ## 0.11.2
 **Fiabilité (audit)**
 - Île : (dés)activer un module, à la main ou par une règle automatique, ne relance plus les autres modules. Le contenu en cours ne se ré-étend plus tout seul et le Halo ne repulse plus.

@@ -33,10 +33,12 @@ data class SettingKey(val table: SettingsTable, val key: String, val on: String,
     }
 
     private companion object {
-        val KEY = Regex("[A-Za-z0-9_.:-]+")
         val VALUE = Regex("[A-Za-z0-9_.-]+")
     }
 }
+
+/** Clés acceptées dans une commande `settings` (jeu sûr, sans caractère interprété par sh). */
+private val KEY = Regex("[A-Za-z0-9_.:-]+")
 
 /**
  * Valeur d'un réglage : lecture directe, sinon via Shizuku (les clés non publiques lèvent
@@ -51,7 +53,7 @@ suspend fun readSetting(context: Context, table: SettingsTable, key: String): St
             SettingsTable.GLOBAL -> Settings.Global.getString(resolver, key)
         }
     }.getOrNull()?.let { return it }
-    if (ShizukuShell.status() != ShizukuStatus.READY) return null
+    if (!KEY.matches(key) || ShizukuShell.status() != ShizukuStatus.READY) return null
     return ShizukuShell.run(context, "settings get ${table.shell} $key")?.trim()?.takeUnless { it == "null" }
 }
 

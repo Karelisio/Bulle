@@ -1,7 +1,8 @@
 package com.karelisio.bulle.modules.volet.media
 
 import android.media.AudioAttributes
-import android.os.IBinder
+import com.karelisio.bulle.modules.volet.qs.reflectionFailure
+import com.karelisio.bulle.modules.volet.qs.systemService
 
 /**
  * Routage audio exécuté dans le processus shell de Shizuku (MODIFY_AUDIO_ROUTING accordée au shell) :
@@ -31,19 +32,12 @@ object AudioRouteShell {
                 else -> -1 to "commande inconnue"
             }
         } catch (t: Throwable) {
-            val cause = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
-            -1 to "${cause.javaClass.simpleName}: ${cause.message}"
+            reflectionFailure(t)
         }
     }
 
-    private fun audioService(): Any {
-        val binder = Class.forName("android.os.ServiceManager")
-            .getMethod("getService", String::class.java)
-            .invoke(null, "audio") as IBinder
-        return Class.forName("android.media.IAudioService\$Stub")
-            .getMethod("asInterface", IBinder::class.java)
-            .invoke(null, binder)!!
-    }
+    private fun audioService(): Any =
+        systemService("audio", "android.media.IAudioService") ?: error("service audio introuvable")
 
     /** Identifiant de la stratégie audio qui couvre l'usage « média ». */
     private fun mediaStrategyId(audio: Any): Int {

@@ -131,7 +131,6 @@ fun QuickSettingsSection(
 internal object QsPaging {
     /** Tuiles par page : 2 colonnes × 4 rangées. */
     const val PER_PAGE = 8
-    const val ROWS_PER_PAGE = PER_PAGE / 2
 
     fun pageCount(tiles: Int, perPage: Int = PER_PAGE): Int {
         val n = perPage.coerceAtLeast(1)
