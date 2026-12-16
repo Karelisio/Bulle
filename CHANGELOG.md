@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.11.3
+**Volet**
+- Retour prédictif : le panneau rétrécit enfin en suivant le geste Retour.
+- Zone de déclenchement refusée par le système : plus de fenêtre fantôme laissée à chaque nouvel essai.
+
 **Batterie**
 - Détection du plein écran plus légère : une seule lecture des fenêtres par événement, aucune quand l'île est absente.
 - Historique du Volet coupé : sa base n'est plus ouverte du tout.

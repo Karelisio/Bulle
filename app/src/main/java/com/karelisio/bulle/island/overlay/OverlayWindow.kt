@@ -39,6 +39,12 @@ open class OverlayWindow(
     var onBack: () -> Boolean = { false }
     var onInsets: (WindowInsets) -> Unit = {}
 
+    /**
+     * Vrai si la sous-classe enregistre elle-même son rappel de Retour prédictif (ex. le volet,
+     * qui suit la progression du geste) : le rappel générique de [RootView] l'éclipserait.
+     */
+    protected open val handlesBackItself: Boolean get() = false
+
     val params = LP(
         width, height,
         LP.TYPE_ACCESSIBILITY_OVERLAY,
@@ -144,7 +150,7 @@ open class OverlayWindow(
 
         @RequiresApi(33)
         private fun updateBackCallback33() {
-            val wanted = root === this && params.flags and LP.FLAG_NOT_FOCUSABLE == 0
+            val wanted = !handlesBackItself && root === this && params.flags and LP.FLAG_NOT_FOCUSABLE == 0
             val dispatcher = findOnBackInvokedDispatcher()
             if (wanted && backCallback == null && dispatcher != null) {
                 val cb = OnBackInvokedCallback { onBack() }
