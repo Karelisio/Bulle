@@ -1,154 +1,30 @@
 name: Build & Release
 
+# Logique commune à toutes les applis : Karelisio/ci-android (workflow réutilisable).
+# Ce fichier reste le même pour que github.run_number (versionCode) continue d'augmenter.
 on:
-  # Push : seulement main (release). Les branches sont vérifiées par leur pull request,
-  # ce qui évite deux runs identiques (push + pull_request) à chaque commit.
   push:
     branches: ["main"]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1,4" # régénère le cache Gradle de main (lundi, jeudi)
 
+# Plafond du jeton ; chaque job du workflow appelé réduit à son strict besoin.
 permissions:
   contents: write
-  actions: read # retrouver l'APK du build de la PR
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+  actions: read
+  pull-requests: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Lire VERSION
-        id: version
-        run: |
-          VERSION="$(tr -d '[:space:]' < VERSION)"
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::VERSION doit être au format X.Y.Z (lu : '$VERSION')"; exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "tag_exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag_exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Décider si on publie
-        id: decide
-        run: |
-          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == "refs/heads/main" && "${{ steps.version.outputs.tag_exists }}" == "false" ]]; then
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "release=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Reprendre l'APK de la PR (pas de rebuild)
-        id: reuse
-        # Fusion d'une PR dont le code est identique au commit fusionné : l'APK signé de son
-        # dernier build vert est publié tel quel. Sinon (squash, main a bougé, artefact expiré) :
-        # build complet.
-        if: steps.decide.outputs.release == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          V: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          if ! HEAD_SHA="$(git rev-parse -q --verify HEAD^2)"; then
-            echo "Pas un commit de fusion : build complet."; exit 0
-          fi
-          if ! git diff --quiet "$HEAD_SHA" HEAD; then
-            echo "Le code fusionné diffère de la PR : build complet."; exit 0
-          fi
-          RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$HEAD_SHA&event=pull_request&status=success&per_page=1" \
-            --jq '.workflow_runs[0] | "\(.id) \(.run_number)"')"
-          if [[ -z "$RUN" || "$RUN" == "null null" ]]; then
-            echo "Aucun build vert de la PR pour $HEAD_SHA : build complet."; exit 0
-          fi
-          read -r RUN_ID RUN_NUMBER <<< "$RUN"
-          mkdir -p out
-          if gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "Bulle-v$V-run$RUN_NUMBER" -D out \
-             && [[ -s "out/Bulle-v$V.apk" ]]; then
-            echo "APK repris du run $RUN_NUMBER ($HEAD_SHA)."
-            echo "apk=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Artefact introuvable : build complet."; rm -rf out
-          fi
-
-      - uses: actions/setup-java@v4
-        if: steps.reuse.outputs.apk != 'true'
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: gradle/actions/setup-gradle@v4
-        if: steps.reuse.outputs.apk != 'true'
-
-      - name: Décoder le keystore
-        if: steps.reuse.outputs.apk != 'true'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.BULLE_KEYSTORE_BASE64 }}
-        run: |
-          if [[ -n "$KEYSTORE_BASE64" ]]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bulle.jks"
-            echo "BULLE_KEYSTORE_PATH=$RUNNER_TEMP/bulle.jks" >> "$GITHUB_ENV"
-          elif [[ "${{ steps.decide.outputs.release }}" == "true" ]]; then
-            echo "::error::Secret BULLE_KEYSTORE_BASE64 manquant : impossible de publier une release signée."; exit 1
-          else
-            echo "::warning::Pas de keystore : build de vérification signé en debug."
-          fi
-
-      - name: Tests (lancement de l'appli)
-        if: steps.reuse.outputs.apk != 'true'
-        # Miroir Google de Maven Central : repo1.maven.org renvoie des 429 aux runners.
-        run: ./gradlew --no-daemon testDebugUnitTest -Probolectric.repo=https://maven-central.storage-download.googleapis.com/maven2
-
-      - name: Lint (échoue sur erreur)
-        if: steps.reuse.outputs.apk != 'true'
-        run: ./gradlew --no-daemon lintDebug
-
-      - name: Build APK release
-        if: steps.reuse.outputs.apk != 'true'
-        env:
-          BULLE_KEYSTORE_PASSWORD: ${{ secrets.BULLE_KEYSTORE_PASSWORD }}
-          BULLE_KEY_ALIAS: ${{ secrets.BULLE_KEY_ALIAS }}
-          BULLE_KEY_PASSWORD: ${{ secrets.BULLE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease
-
-      - name: Renommer l'APK
-        if: steps.reuse.outputs.apk != 'true'
-        run: |
-          mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/Bulle-v${{ steps.version.outputs.version }}.apk"
-
-      - uses: actions/upload-artifact@v4
-        if: steps.reuse.outputs.apk != 'true'
-        with:
-          name: Bulle-v${{ steps.version.outputs.version }}-run${{ github.run_number }}
-          path: out/*.apk
-
-      - name: Extraire le changelog
-        if: steps.decide.outputs.release == 'true'
-        run: |
-          V="${{ steps.version.outputs.version }}"
-          awk -v v="$V" '
-            $0 ~ "^## " { if (found) exit; if ($2 == v) { found=1; next } }
-            found { print }
-          ' CHANGELOG.md > release_notes.md
-          [[ -s release_notes.md ]] || echo "Version $V" > release_notes.md
-          cat release_notes.md
-
-      - name: Publier la release
-        if: steps.decide.outputs.release == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: Bulle ${{ steps.version.outputs.version }}
-          body_path: release_notes.md
-          target_commitish: ${{ github.sha }}
-          files: out/*.apk
-          make_latest: true
+  android:
+    uses: Karelisio/ci-android/.github/workflows/android.yml@main
+    with:
+      apk-name: Bulle
+      # Miroir Google de Maven Central : repo1.maven.org renvoie des 429 aux runners.
+      gradle-args: -Probolectric.repo=https://maven-central.storage-download.googleapis.com/maven2
+    secrets:
+      keystore-base64: ${{ secrets.BULLE_KEYSTORE_BASE64 }}
+      keystore-password: ${{ secrets.BULLE_KEYSTORE_PASSWORD }}
+      key-alias: ${{ secrets.BULLE_KEY_ALIAS }}
+      key-password: ${{ secrets.BULLE_KEY_PASSWORD }}

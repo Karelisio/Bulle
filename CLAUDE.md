@@ -5,7 +5,10 @@ Commentaires, chaînes et commits en français. Version dans `VERSION` (X.Y.Z), 
 
 ## Build et release
 - Vérification : `./gradlew assembleRelease lint testDebugUnitTest` (le SDK local se déclare dans `local.properties`, ignoré par git).
-- Le workflow `.github/workflows/build.yml` teste chaque PR et publie la Release sur push `main` quand le tag `vVERSION` n'existe pas : incrémenter `VERSION` + CHANGELOG avant la fusion. À la fusion (commit de fusion identique à la PR), l'APK signé du dernier build vert de la PR est publié sans rebuild ; sinon build complet.
+- `.github/workflows/build.yml` ne fait qu'appeler `Karelisio/ci-android/.github/workflows/android.yml@main` (logique commune aux applis, à modifier là-bas). Ne pas renommer le fichier : `github.run_number` = versionCode.
+- PR : tests, lint et APK signé en parallèle, puis check requis `android / valide` ; si tout est vert, artefact `apk-<git rev-parse HEAD^{tree}>` (14 jours). Doc seule (README, `docs/`, `.claude/`) : pas de build, check vert. CHANGELOG.md compte comme du code.
+- main : release publiée si le tag `vVERSION` est absent (incrémenter `VERSION` + CHANGELOG avant la fusion) ; l'APK de la PR au même tree est repris sans Gradle, sinon build complet. Signature injectée par le workflow (`android.injected.signing.*`), vérifiée identique à la dernière release.
+- Cache Gradle de main régénéré par le job « cache gradle » (lundi et jeudi, ou fichiers Gradle modifiés).
 
 ## Volet — réglages rapides (`modules/volet/qs`)
 - Une tuile implémente `QsTile` ; le toucher passe par `ToggleChooser` (ACTION > DIRECT > SHIZUKU > GRANT > PANEL > SETTINGS), exécuté par `QsToggler`.
