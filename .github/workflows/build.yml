@@ -2,6 +2,7 @@ name: Build & Release
 
 # Logique commune à toutes les applis : Karelisio/ci-android (workflow réutilisable).
 # Ce fichier reste le même pour que github.run_number (versionCode) continue d'augmenter.
+# Check requis sur main : « android / valide ».
 on:
   push:
     branches: ["main"]
