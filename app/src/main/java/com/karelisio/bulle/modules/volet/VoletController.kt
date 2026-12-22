@@ -17,6 +17,7 @@ import com.karelisio.bulle.core.actions.GestureAction
 import com.karelisio.bulle.island.CutoutLocator
 import com.karelisio.bulle.island.ForegroundApp
 import com.karelisio.bulle.island.IslandController
+import com.karelisio.bulle.modules.standby.StandbyState
 import com.karelisio.bulle.modules.volet.ui.VoletPanel
 import com.karelisio.bulle.notifications.NotificationIntents
 import com.karelisio.bulle.ui.components.isReduceMotion
@@ -102,14 +103,14 @@ class VoletController(
                 settingsFlow,
                 island.screenEnv,
                 island.state.map { Triple(it.expanded, it.visible, it.primary != null) }.distinctUntilChanged(),
-                ForegroundApp.packageName,
+                combine(ForegroundApp.packageName, StandbyState.active) { fg, standby -> fg to standby },
                 combine(previewFlow, refreshStrips, VoletStrips.islandEnvelope) { p, _, e -> p to e },
-            ) { s, env, islandState, fg, previewAndEnvelope ->
+            ) { s, env, islandState, (fg, standby), previewAndEnvelope ->
                 val (islandExpanded, islandVisible, hasContent) = islandState
                 val (preview, published) = previewAndEnvelope
                 locked = env.locked
                 if (!s.enabled) return@combine null
-                val active = !islandExpanded &&
+                val active = !islandExpanded && !standby &&
                     env.statusBarVisible &&
                     (!env.locked || s.showOnLockscreen) &&
                     (fg == null || fg !in s.excludedApps)

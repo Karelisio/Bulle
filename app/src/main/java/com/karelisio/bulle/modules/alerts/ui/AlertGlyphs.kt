@@ -3,7 +3,6 @@ package com.karelisio.bulle.modules.alerts.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -19,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -38,7 +38,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.karelisio.bulle.ui.components.rememberCalm
 import com.karelisio.bulle.ui.components.rememberReduceMotion
+import com.karelisio.bulle.ui.components.rememberSlowPhase
+import com.karelisio.bulle.ui.components.wave
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -54,10 +57,9 @@ internal fun rememberGlyphStill(): Boolean = rememberReduceMotion() || LocalAler
 /** Valeur infinie aller-retour 0..1, figée à [still] si les animations sont coupées. */
 @Composable
 internal fun rememberPulse(periodMs: Int, enabled: Boolean = true, still: Float = 1f): State<Float> {
-    val reduce = rememberGlyphStill()
-    if (reduce || !enabled) return remember(still) { mutableFloatStateOf(still) }
-    val t = rememberInfiniteTransition(label = "pulse")
-    return t.animateFloat(0f, 1f, infiniteRepeatable(tween(periodMs, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p")
+    val run = enabled && !rememberGlyphStill() && !rememberCalm()
+    val phase = rememberSlowPhase(periodMs * 2, enabled = run)
+    return remember(run, still) { derivedStateOf { if (run) wave(phase.floatValue) else still } }
 }
 
 /** Valeur 0→1 jouée une seule fois à l'apparition (ressort ou durée), immédiate si animations coupées. */

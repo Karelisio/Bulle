@@ -469,13 +469,9 @@ private fun IslandSurface(
             if (!vertical && (mode == Mode.COMPACT || compactShown)) {
                 Box(
                     Modifier
-                        .align(if (vertical) Alignment.Center else Alignment.TopCenter)
-                        .wrapContentSize(if (vertical) Alignment.Center else Alignment.TopCenter, unbounded = true)
-                        .graphicsLayer {
-                            alpha = compactAlpha.value
-                            // Île verticale : la ligne compacte du portrait, tournée le long du bord de la caméra.
-                            if (vertical) rotationZ = IslandLayout.compactRotation(g.cameraLeft)
-                        }
+                        .align(Alignment.TopCenter)
+                        .wrapContentSize(Alignment.TopCenter, unbounded = true)
+                        .graphicsLayer { alpha = compactAlpha.value }
                         // Résumé fourni : le contenu compact est décoratif pour TalkBack.
                         .then(if (a11y.label != null || mode != Mode.COMPACT) Modifier.clearAndSetSemantics { } else Modifier),
                 ) {
@@ -500,7 +496,7 @@ private fun IslandSurface(
                             CompactFontScale(thickness, density) {
                             CompactRow(
                                 content, baseLength, thickness, density, compactScale,
-                                direction = if (vertical) OpenDirection.CENTER else direction,
+                                direction = direction,
                                 marquee = style.marquee && !reduceMotion,
                                 subtitle = content.compactSubtitle
                                     ?.takeIf { style.twoLineCompact && IslandLayout.twoLineFits(thickness, density.density, style.textScale) },

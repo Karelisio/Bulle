@@ -6,6 +6,7 @@ import com.karelisio.bulle.core.island.IslandContent
 import com.karelisio.bulle.core.island.IslandModule
 import com.karelisio.bulle.core.island.ModuleEnv
 import com.karelisio.bulle.core.settings.BulleSettings
+import com.karelisio.bulle.island.ForegroundApp
 import com.karelisio.bulle.modules.alerts.sources.AirplaneSource
 import com.karelisio.bulle.modules.alerts.sources.AlarmSource
 import com.karelisio.bulle.modules.alerts.sources.BatterySource
@@ -38,7 +39,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.delay
 
 /**
  * Alertes système ponctuelles : batterie, charge, Bluetooth, Wi-Fi, alarme, lampe torche,
@@ -109,7 +109,8 @@ object AlertsModule : IslandModule {
                 enabled = env.settings.map { source.isEnabled(it.alerts) },
                 permissions = source.requiredPermissions,
                 granted = { ctx.hasPermission(it) },
-                ticks = permissionTicks(),
+                // Une permission s'accorde depuis un autre écran : revérifiée à chaque changement d'appli.
+                ticks = ForegroundApp.packageName.map { },
             )
                 .flatMapLatest { on ->
                     if (!on) {
@@ -123,17 +124,6 @@ object AlertsModule : IslandModule {
                 }
         }) { lists -> lists.flatMap { it } },
     ) { styles, all -> all.map { styled(it, styles) } }
-
-    /** Période de réévaluation des permissions (accordées plus tard depuis les réglages système). */
-    const val PERMISSION_RECHECK_MS = 20_000L
-
-    /** Battement régulier : une émission immédiate puis une toutes les [PERMISSION_RECHECK_MS]. */
-    private fun permissionTicks(): Flow<Unit> = flow {
-        while (true) {
-            emit(Unit)
-            delay(PERMISSION_RECHECK_MS)
-        }
-    }
 
     /**
      * État « cochée ET autorisée » d'une source, sans doublon : la source n'est (re)lancée

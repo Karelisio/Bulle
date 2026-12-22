@@ -70,6 +70,8 @@ private class HaloRuntime(private val env: AddonEnv) : AutoCloseable {
                 service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             }
         }
+        // Écran éteint pendant un halo : il ne doit pas reprendre au rallumage.
+        jobs += scope.launch { broadcasts(service, IntentFilter(Intent.ACTION_SCREEN_OFF)).collect { overlay.clear() } }
         // Branchement : halo vert qui monte selon le pourcentage.
         jobs += scope.launch {
             broadcasts(service, IntentFilter(Intent.ACTION_POWER_CONNECTED)).collect {
@@ -89,12 +91,18 @@ private class HaloRuntime(private val env: AddonEnv) : AutoCloseable {
                 .drop(1)
                 .collect { music ->
                     val s = settings
-                    if (!s.enabled || !s.trackChange || blockedNow() != null) return@collect
+                    if (!s.enabled || !s.trackChange || blockedNow() != null || !screenOn() || ecoBlocks(s)) return@collect
                     IslandLog.log("Halo : nouveau morceau (${music.track.packageName})")
                     play(HaloRequest(HaloKind.MUSIC, HaloPalette.glow(music.accent.toArgb()), s.style, packageName = music.track.packageName))
                 }
         }
     }
+
+    private fun screenOn() = service.getSystemService(PowerManager::class.java)?.isInteractive != false
+
+    /** Mode éco : économie d'énergie active → pas de halo. */
+    private fun ecoBlocks(s: HaloSettings) =
+        s.powerSaveOff && service.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
 
     private fun blockedNow() = HaloFilter.screenBlock(
         env.controller.settings.value,
@@ -129,9 +137,8 @@ private class HaloRuntime(private val env: AddonEnv) : AutoCloseable {
         // Veille affiche ses propres cartes de notification.
         if (StandbyState.active.value) return
         val c = candidate(sbn)
-        // Mode éco : économie d'énergie active → pas de halo.
-        if (s.powerSaveOff && service.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true) return
-        val screenOn = service.getSystemService(PowerManager::class.java)?.isInteractive != false
+        if (ecoBlocks(s)) return
+        val screenOn = screenOn()
         val dnd = service.getSystemService(NotificationManager::class.java)
             ?.currentInterruptionFilter?.let { it != NotificationManager.INTERRUPTION_FILTER_ALL } == true
         val verdict = HaloFilter.decide(

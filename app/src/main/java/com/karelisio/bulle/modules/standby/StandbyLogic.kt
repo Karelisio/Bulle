@@ -71,6 +71,9 @@ object StandbyLogic {
     /** Durée de verticale (ou débranchement) confirmée avant la fermeture ; l'animation démarre dès le début. */
     const val LEAVE_CONFIRM_MS = 800L
 
+    /** Sur batterie, Veille maintient l'écran allumé au plus ce temps. */
+    const val BATTERY_SCREEN_ON_MS = 30 * 60_000L
+
     /**
      * Veille, passée en arrière-plan sans geste de l'utilisateur (écran de verrouillage ou notification
      * remontés par le système), doit-elle repasser devant ? Jamais écran éteint, ni après Accueil /

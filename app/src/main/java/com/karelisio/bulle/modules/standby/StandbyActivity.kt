@@ -1,6 +1,8 @@
 package com.karelisio.bulle.modules.standby
 
 import android.app.KeyguardManager
+import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -24,36 +26,38 @@ import androidx.compose.ui.geometry.Size
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.karelisio.bulle.core.settings.BulleSettings
 import com.karelisio.bulle.core.settings.SettingsRepository
 import com.karelisio.bulle.island.IslandAccessibilityService
 import com.karelisio.bulle.island.IslandLog
-import com.karelisio.bulle.island.IslandOcclusion
-import com.karelisio.bulle.modules.standby.ui.StandbyInputs
+import com.karelisio.bulle.modules.alerts.broadcasts
+import com.karelisio.bulle.modules.battery.BatteryReader
+import com.karelisio.bulle.modules.battery.PowerSource
 import com.karelisio.bulle.modules.standby.ui.StandbyScreen
-import com.karelisio.bulle.modules.standby.ui.rememberNow
+import com.karelisio.bulle.modules.standby.ui.rememberStandbyInputs
 import com.karelisio.bulle.system.OemSettings
 import com.karelisio.bulle.ui.theme.BulleTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 /**
  * Veille, activité de secours (MagicOS peut masquer le réglage d'économiseur d'écran) :
  * plein écran au-dessus de l'écran de verrouillage, écran maintenu allumé. Lancée d'elle-même
  * (branché + horizontale), elle se ferme au débranchement ou au retour à la verticale ; lancée à
- * la main (geste, tuile, test), elle reste jusqu'à Retour.
+ * la main (geste, tuile, test), elle reste jusqu'à Retour (sur batterie, l'écran finit par s'éteindre).
  */
 class StandbyActivity : ComponentActivity() {
 
     private val exiting = mutableStateOf(false)
     private val leaving = mutableStateOf(false)
-    private var auto = false
+    /** Lancée d'elle-même (branché + horizontale) ; relu à chaque lancement ([onNewIntent]). */
+    private val auto = MutableStateFlow(false)
     /** Accueil / Récents pressés : l'utilisateur quitte Veille volontairement. */
     private var userLeft = false
     private val reclaims = ArrayDeque<Long>()
@@ -83,34 +87,42 @@ class StandbyActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        auto = intent.getBooleanExtra(StandbyLauncher.EXTRA_AUTO, false)
+        auto.value = intent.getBooleanExtra(StandbyLauncher.EXTRA_AUTO, false)
         val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         // Vérification des autorisations MagicOS : Veille s'est bien affichée.
-        if (auto) OemSettings.recordProof(this, OemSettings.Proof.BACKGROUND_POPUP)
+        if (auto.value) OemSettings.recordProof(this, OemSettings.Proof.BACKGROUND_POPUP)
         if (locked) OemSettings.recordProof(this, OemSettings.Proof.LOCKSCREEN)
-        StandbyState.setActive(true)
         com.karelisio.bulle.system.ModuleUsage.record(this, com.karelisio.bulle.system.TrackedModule.STANDBY)
-        IslandOcclusion.set(OCCLUSION_TAG, true)
-        IslandLog.log("Veille : affichée" + if (auto) " (automatique)" else "")
+        IslandLog.log("Veille : affichée" + if (auto.value) " (automatique)" else "")
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = exit()
         })
-        if (auto) {
-            // Débranché ou revenu à la verticale : l'animation de sortie démarre aussitôt et Veille se
-            // referme si c'est confirmé (0,8 s) ; reposé entre-temps, elle revient. Une notification,
-            // le verrouillage ou l'appli au premier plan ne la ferment jamais.
-            lifecycleScope.launch {
-                StandbyState.keep.collectLatest { keep ->
-                    leaving.value = !keep
-                    if (keep) return@collectLatest
-                    kotlinx.coroutines.delay(StandbyLogic.LEAVE_CONFIRM_MS)
-                    if (!StandbyState.keep.value) {
-                        IslandLog.log("Veille : fermée (débranchée ou verticale)")
-                        exit()
-                    }
-                }
+        // Lancée d'elle-même, puis débranchée ou revenue à la verticale : l'animation de sortie démarre
+        // aussitôt et Veille se referme si c'est confirmé (0,8 s) ; reposé entre-temps, elle revient.
+        // Une notification, le verrouillage ou l'appli au premier plan ne la ferment jamais.
+        lifecycleScope.launch {
+            combine(auto, StandbyState.keep) { a, keep -> a && !keep }.distinctUntilChanged().collectLatest { leave ->
+                leaving.value = leave
+                if (!leave) return@collectLatest
+                delay(StandbyLogic.LEAVE_CONFIRM_MS)
+                IslandLog.log("Veille : fermée (débranchée ou verticale)")
+                exit()
             }
+        }
+        // Sur batterie (lancée à la main) : l'écran n'est plus maintenu allumé au-delà d'un moment,
+        // la mise en veille normale du téléphone reprend. Rebranché, il l'est de nouveau.
+        lifecycleScope.launch {
+            broadcasts(this@StandbyActivity, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                .map { (BatteryReader.parse(it)?.source ?: PowerSource.NONE) != PowerSource.NONE }
+                .distinctUntilChanged()
+                .collectLatest { plugged ->
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    if (plugged) return@collectLatest
+                    delay(StandbyLogic.BATTERY_SCREEN_ON_MS)
+                    IslandLog.log("Veille : sur batterie, écran laissé libre de s'éteindre")
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
         }
         sensors = getSystemService(SensorManager::class.java)
         setContent { BulleTheme(dark = true) { Content() } }
@@ -119,18 +131,10 @@ class StandbyActivity : ComponentActivity() {
     @Composable
     private fun Content() {
         val scope = rememberCoroutineScope()
-        val settings by remember { SettingsRepository.flow(this) }.collectAsState(BulleSettings())
+        val inputs = rememberStandbyInputs(lux)
+        val s = inputs.settings
+        val night = inputs.night
         val controller by IslandAccessibilityService.controller.collectAsState()
-        val contents by remember(controller) { controller?.contents ?: flowOf(emptyList()) }.collectAsState(emptyList())
-        val echo by StandbyState.echo.collectAsState()
-        val now = rememberNow(seconds = false)
-        val s = settings.standby
-        // Seul le passage sous le seuil compte : pas de recomposition à chaque mesure du capteur.
-        val light by remember(s.darkLux) {
-            lux.map { v -> v?.let { if (it <= s.darkLux) 0f else Float.MAX_VALUE } }.distinctUntilChanged()
-        }.collectAsState(null)
-        val minute = Calendar.getInstance().apply { timeInMillis = now }.let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
-        val night = StandbyLogic.isNight(s.nightMode, minute, s.nightStart, s.nightEnd, light, s.darkLux)
         LaunchedEffect(night) {
             window.attributes = window.attributes.apply {
                 screenBrightness = if (night) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -144,7 +148,7 @@ class StandbyActivity : ComponentActivity() {
         }
         // Musique coupée à l'ouverture de Veille (lecteur qui se met en pause quand une activité
         // passe devant) : relancée une fois si personne n'a touché les commandes.
-        val music = contents.filterIsInstance<com.karelisio.bulle.modules.music.MusicContent>().firstOrNull()
+        val music = inputs.contents.filterIsInstance<com.karelisio.bulle.modules.music.MusicContent>().firstOrNull()
         val wasPlaying = remember(controller) { music?.playback?.isPlaying == true }
         var resumed by remember { mutableStateOf(false) }
         LaunchedEffect(music?.playback?.isPlaying) {
@@ -158,7 +162,7 @@ class StandbyActivity : ComponentActivity() {
         }
         val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         StandbyScreen(
-            StandbyInputs(s, night, contents, controller, echo, locked, islandRect),
+            inputs.copy(locked = locked, islandRect = islandRect),
             exiting = exiting.value,
             onExited = { finish() },
             leaving = leaving.value,
@@ -168,10 +172,12 @@ class StandbyActivity : ComponentActivity() {
         )
     }
 
-    /** Sortie : l'animation inverse (l'écran redevient l'île), puis fermeture. */
+    /** Sortie : l'animation inverse (l'écran redevient l'île), puis fermeture ; directe en arrière-plan. */
     private fun exit() {
         if (exiting.value) return
         exiting.value = true
+        // Les animations Compose sont suspendues hors écran : la fermeture n'arriverait jamais.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
     }
 
     override fun onResume() {
@@ -179,8 +185,9 @@ class StandbyActivity : ComponentActivity() {
         sensors?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensors?.registerListener(light, it, SensorManager.SENSOR_DELAY_NORMAL) }
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        auto.value = intent.getBooleanExtra(StandbyLauncher.EXTRA_AUTO, false)
         userLeft = false
     }
 
@@ -192,12 +199,14 @@ class StandbyActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         handler.removeCallbacksAndMessages(null)
+        StandbyState.setShown(SCREEN, true)
         userLeft = false
     }
 
     /**
      * Passée derrière une fenêtre du système (écran de verrouillage remonté par une notification
      * prioritaire, souvent en portrait) : Veille repasse devant si elle doit rester affichée.
+     * Sinon elle rend la main à l'île, aux Bords, au Volet et au Halo.
      */
     override fun onStop() {
         super.onStop()
@@ -210,12 +219,15 @@ class StandbyActivity : ComponentActivity() {
             // et la barre système ne comptent pas (ignorés par ForegroundApp).
             val fg = com.karelisio.bulle.island.ForegroundApp.packageName.value
             val foreign = fg != null && fg != packageName
-            if (StandbyLogic.shouldReclaim(auto, exiting.value, userLeft, StandbyState.keep.value, interactive, reclaims.size, foreign) && !isFinishing && !isDestroyed) {
+            if (StandbyLogic.shouldReclaim(auto.value, exiting.value, userLeft, StandbyState.keep.value, interactive, reclaims.size, foreign) && !isFinishing && !isDestroyed) {
                 reclaims.addLast(now)
                 IslandLog.log("Veille : passée derrière le système, retour au premier plan")
                 StandbyLauncher.reclaim(applicationContext)
-            } else if (foreign && auto && StandbyState.keep.value && !exiting.value && !userLeft) {
-                IslandLog.log("Veille : passée derrière $fg, laissée en arrière-plan")
+                // Retour refusé par le système (onStart n'arrive pas) : l'île ne doit pas rester masquée.
+                handler.postDelayed({ StandbyState.setShown(SCREEN, false) }, RECLAIM_GRACE_MS)
+            } else {
+                StandbyState.setShown(SCREEN, false)
+                IslandLog.log("Veille : en arrière-plan" + if (foreign) " (derrière $fg)" else "")
             }
         }, RECLAIM_DELAY_MS)
     }
@@ -227,14 +239,14 @@ class StandbyActivity : ComponentActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        StandbyState.setActive(false)
-        IslandOcclusion.set(OCCLUSION_TAG, false)
+        StandbyState.setShown(SCREEN, false)
         IslandLog.log("Veille : fermée")
         super.onDestroy()
     }
 
     companion object {
-        const val OCCLUSION_TAG = "standby"
+        private const val SCREEN = "standby"
         private const val RECLAIM_DELAY_MS = 500L
+        private const val RECLAIM_GRACE_MS = 2_000L
     }
 }

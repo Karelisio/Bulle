@@ -22,8 +22,6 @@ class HaloOverlay(private val context: Context) {
     private val current = MutableStateFlow<Show?>(null)
     private val main = Handler(Looper.getMainLooper())
 
-    val showing: Boolean get() = current.value != null
-
     fun show(request: HaloRequest, screen: HaloScreen, look: HaloLook) {
         val p = window.params
         val w = screen.width.toInt().coerceAtLeast(1)
@@ -50,6 +48,12 @@ class HaloOverlay(private val context: Context) {
         current.value = null
         // Retirée après l'image en cours (pas pendant la composition).
         main.post { if (current.value == null) window.hide() }
+    }
+
+    /** Interrompt le halo en cours. */
+    fun clear() {
+        current.value = null
+        window.hide()
     }
 
     fun destroy() {

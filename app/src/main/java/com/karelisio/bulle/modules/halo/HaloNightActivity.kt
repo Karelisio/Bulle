@@ -3,6 +3,7 @@ package com.karelisio.bulle.modules.halo
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import com.karelisio.bulle.core.settings.SettingsRepository
 import com.karelisio.bulle.island.IslandLog
 import kotlinx.coroutines.delay
@@ -66,7 +68,7 @@ class HaloNightActivity : ComponentActivity() {
                     HaloCanvas(request, HaloDevice.screen(this@HaloNightActivity), l, loop = true)
                     LaunchedEffect(l) {
                         delay(seconds * 1000L)
-                        finishAndRelock(locked)
+                        finishAndRelock()
                     }
                 }
             }
@@ -81,11 +83,15 @@ class HaloNightActivity : ComponentActivity() {
         return true
     }
 
-    private fun finishAndRelock(wasLocked: Boolean) {
+    private fun finishAndRelock() {
         if (isFinishing) return
+        // L'écran était éteint : on le rééteint, sauf si le téléphone sert entre-temps (déverrouillé
+        // à l'empreinte, appel ou autre écran passé devant).
+        val stillLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        val inFront = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        val inCall = getSystemService(AudioManager::class.java)?.mode != AudioManager.MODE_NORMAL
         finish()
-        // L'écran était éteint : on le rééteint (l'utilisateur ne s'en servait pas).
-        if (!touched && wasLocked) HaloBus.requestRelock()
+        if (!touched && stillLocked && inFront && !inCall) HaloBus.requestRelock()
     }
 
     companion object {

@@ -46,9 +46,12 @@ class IslandAccessibilityService : AccessibilityService() {
     /** Modules hors île (Halo, Bords, Veille) démarrés pour cette connexion. */
     private val addons = mutableListOf<AutoCloseable>()
     private val screenTick = MutableStateFlow(0)
+    /** Sens, définition et encoche lors du dernier [screenTick] venu de l'écran. */
+    private var displayShape: List<Any?>? = null
     private var windowListWorks = false
     private var fullscreenJob: kotlinx.coroutines.Job? = null
-    private val fullscreenFlips = ArrayDeque<Long>()
+    private val fullscreenFlaps = FlapGuard(FLAP_LIMIT, FLAP_WINDOW_MS)
+    /** Détection en pause après une oscillation (voir [setStatusBarVisible]). */
     private var fullscreenUnstable = false
     /** Dimensions d'écran pour la détection du plein écran, rafraîchies à chaque [screenTick] par le collecteur de géométrie. */
     private var screenInfo: ScreenInfo? = null
@@ -57,7 +60,14 @@ class IslandAccessibilityService : AccessibilityService() {
         override fun onDisplayAdded(displayId: Int) = Unit
         override fun onDisplayRemoved(displayId: Int) = Unit
         override fun onDisplayChanged(displayId: Int) {
-            if (displayId == android.view.Display.DEFAULT_DISPLAY) syncScreenActive()
+            if (displayId != android.view.Display.DEFAULT_DISPLAY) return
+            syncScreenActive()
+            // Appelé aussi pour la luminosité ou la fréquence d'affichage : seuls le sens, la
+            // définition et l'encoche changent la géométrie.
+            val d = getSystemService(DisplayManager::class.java).getDisplay(displayId) ?: return
+            val shape = listOf(d.rotation, d.mode.physicalWidth, d.mode.physicalHeight, d.cutout)
+            if (shape == displayShape) return
+            displayShape = shape
             screenTick.value++
         }
     }
@@ -84,8 +94,9 @@ class IslandAccessibilityService : AccessibilityService() {
         if (!scope.isActive) scope = newScope()
         connected = true
         IslandLog.log("Service connecté")
-        fullscreenFlips.clear()
+        fullscreenFlaps.clear()
         fullscreenUnstable = false
+        displayShape = null
         windowListWorks = false
         screenInfo = null
         _running.value = true
@@ -161,8 +172,8 @@ class IslandAccessibilityService : AccessibilityService() {
     /**
      * Plein écran : présence de la fenêtre de barre d'état dans la liste des fenêtres.
      * Hystérésis : affichage immédiat, masquage seulement si la barre reste absente sur deux
-     * contrôles espacés. Garde-fou : si la détection oscille, elle est coupée pour cette session
-     * (l'île reste affichée plutôt que de scintiller).
+     * contrôles espacés. Garde-fou : si la détection oscille, elle est mise en pause quelques
+     * minutes (l'île reste affichée plutôt que de scintiller), puis reprend.
      */
     private fun refreshFullscreen(windows: List<AccessibilityWindowInfo>? = null) {
         val c = controller ?: return
@@ -195,14 +206,17 @@ class IslandAccessibilityService : AccessibilityService() {
 
     private fun setStatusBarVisible(c: IslandController, visible: Boolean) {
         if (c.screenEnv.value.statusBarVisible == visible) return
-        val now = android.os.SystemClock.uptimeMillis()
-        fullscreenFlips.addLast(now)
-        while (fullscreenFlips.isNotEmpty() && now - fullscreenFlips.first() > FLAP_WINDOW_MS) fullscreenFlips.removeFirst()
-        if (fullscreenFlips.size >= FLAP_LIMIT) {
+        if (fullscreenFlaps.isFlapping(android.os.SystemClock.uptimeMillis())) {
             fullscreenUnstable = true
-            fullscreenJob?.cancel()
-            IslandLog.log("Plein écran : détection instable (${fullscreenFlips.size} bascules en 1 min), désactivée pour cette session")
+            IslandLog.log("Plein écran : détection instable ($FLAP_LIMIT bascules en 1 min), en pause ${FLAP_PAUSE_MS / 60_000} min")
             c.updateScreen { it.copy(statusBarVisible = true) }
+            scope.launch {
+                delay(FLAP_PAUSE_MS)
+                fullscreenUnstable = false
+                fullscreenFlaps.clear()
+                IslandLog.log("Plein écran : détection reprise")
+                refreshFullscreen()
+            }
             return
         }
         IslandLog.log(if (visible) "Barre d'état visible" else "Plein écran détecté")
@@ -290,10 +304,6 @@ class IslandAccessibilityService : AccessibilityService() {
         scope.cancel()
     }
 
-    /**
-     * Portée de la connexion. Une exception non gérée d'un module est consignée dans le Journal
-     * au lieu de faire tomber tout le processus (île, Volet, listener de notifications).
-     */
     /** Écran allumé (ou en cours d'allumage) : les overlays tournent ; éteint ou AOD : en pause. */
     private fun syncScreenActive() {
         val display = getSystemService(DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY)
@@ -303,13 +313,16 @@ class IslandAccessibilityService : AccessibilityService() {
         com.karelisio.bulle.island.overlay.OverlayWindow.setScreenActive(active)
     }
 
+    /**
+     * Portée de la connexion. Une exception non gérée d'un module est consignée dans le Journal
+     * au lieu de faire tomber tout le processus (île, Volet, listener de notifications).
+     */
     private fun newScope(): CoroutineScope = MainScope() + CoroutineExceptionHandler { _, e ->
         IslandLog.log("Erreur non gérée : ${e.stackTraceToString().lineSequence().take(8).joinToString("\n")}")
         if (com.karelisio.bulle.BuildConfig.DEBUG) android.util.Log.e("Bulle", "Erreur non gérée", e)
     }
 
     companion object {
-        private const val FLAP_WINDOW_MS = 60_000L
         private const val SHOW_RETRIES = 3
 
         @Volatile
@@ -320,7 +333,11 @@ class IslandAccessibilityService : AccessibilityService() {
             fullscreenIgnoredUntil = android.os.SystemClock.uptimeMillis() + ms
         }
         private const val SHOW_RETRY_MS = 1_000L
-        private const val FLAP_LIMIT = 6
+
+        /** Au-delà d'un usage normal (galerie, vidéos) ; une vraie oscillation bascule toutes les 1 à 2 s. */
+        private const val FLAP_LIMIT = 12
+        private const val FLAP_WINDOW_MS = 60_000L
+        private const val FLAP_PAUSE_MS = 2 * 60_000L
 
         private val _running = MutableStateFlow(false)
         /** Vrai tant que le système fait réellement tourner le service. */

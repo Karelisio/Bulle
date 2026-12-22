@@ -37,8 +37,6 @@ class LandscapeVerticalTest {
         assertFalse(g.cameraLeft)
         assertEquals(OpenDirection.LEFT, g.openDirection)
         assertEquals(2721, g.centerX)
-        assertEquals(90f, IslandLayout.compactRotation(false), 0f)
-        assertEquals(-90f, IslandLayout.compactRotation(true), 0f)
     }
 
     @Test

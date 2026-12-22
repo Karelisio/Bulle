@@ -6,7 +6,6 @@ import com.karelisio.bulle.core.island.IslandContent
 import com.karelisio.bulle.core.island.IslandModule
 import com.karelisio.bulle.core.island.ModuleEnv
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
@@ -56,7 +55,7 @@ object NetworkModule : IslandModule {
         val screen = NetworkProbe.screenOn(ctx)
         if (!settings.showCompact) {
             screen.collect { NetworkUsageStore.checkpoint(ctx, kind.value) }
-            awaitCancellation()
+            return@channelFlow
         }
         screen.collectLatest { on ->
             NetworkUsageStore.checkpoint(ctx, kind.value)

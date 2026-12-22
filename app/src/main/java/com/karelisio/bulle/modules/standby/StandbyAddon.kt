@@ -20,7 +20,10 @@ import com.karelisio.bulle.modules.battery.PowerSource
 import com.karelisio.bulle.modules.echo.EchoModule
 import com.karelisio.bulle.notifications.NotificationEvent
 import com.karelisio.bulle.notifications.NotificationRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -28,6 +31,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -62,8 +67,38 @@ private class StandbyRuntime(private val env: AddonEnv) : AutoCloseable {
     }
 
     fun start() {
-        val scope = env.scope
-        jobs += scope.launch {
+        // Module coupé : ni récepteur, ni capteur, ni contrôle périodique.
+        jobs += env.scope.launch {
+            env.controller.settings.map { it.standby.enabled }.distinctUntilChanged().collectLatest { on ->
+                if (on) {
+                    coroutineScope { detect(this) }
+                } else {
+                    reset()
+                    StandbyState.setKeep(false) // une Veille lancée d'elle-même se referme
+                }
+            }
+        }
+        // Dernier « pense à toi » d'Écho (page Écho).
+        jobs += env.scope.launch {
+            NotificationRepository.events.filterIsInstance<NotificationEvent.Posted>()
+                .filter { it.sbn.packageName == EchoModule.ECHO_PACKAGE && it.sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+                .collect { e ->
+                    val x = e.sbn.notification.extras
+                    StandbyState.setEcho(
+                        EchoThought(
+                            x.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+                            x.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+                            System.currentTimeMillis(),
+                        ),
+                    )
+                }
+        }
+    }
+
+    /** Détection en charge + horizontale, tant que le module est activé. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun detect(scope: CoroutineScope) {
+        scope.launch {
             broadcasts(service, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                 .map { BatteryReader.parse(it)?.source ?: PowerSource.NONE }
                 .onStart { emit(BatteryReader.current(service)?.source ?: PowerSource.NONE) }
@@ -73,20 +108,22 @@ private class StandbyRuntime(private val env: AddonEnv) : AutoCloseable {
                     if (s != PowerSource.NONE) IslandLog.log("Veille : branché ($s)")
                 }
         }
-        // Capteur de gravité seulement pendant la charge, module activé.
-        jobs += scope.launch {
-            combine(source, env.controller.settings.map { it.standby.enabled }) { s, on -> s != PowerSource.NONE && on }
-                .distinctUntilChanged()
+        // Capteur de gravité seulement pendant la charge.
+        scope.launch {
+            source.map { it != PowerSource.NONE }.distinctUntilChanged()
                 .collect { want -> if (want) listen() else stopListening() }
         }
-        jobs += scope.launch {
+        // Revérifié chaque minute en charge : l'entrée dans la plage horaire suffit à déclencher.
+        val tick = source.map { it != PowerSource.NONE }.distinctUntilChanged().flatMapLatest { plugged ->
+            flow { do { emit(Unit); delay(60_000L) } while (plugged) }
+        }
+        scope.launch {
             combine(
                 env.controller.settings.map { it.standby },
                 source,
                 posture,
                 env.controller.screenEnv.map { it.locked },
-                // Revérifié chaque minute : l'entrée dans la plage horaire suffit à déclencher.
-                combine(ForegroundApp.packageName, kotlinx.coroutines.flow.flow { while (true) { emit(Unit); delay(60_000L) } }) { fg, _ -> fg },
+                combine(ForegroundApp.packageName, tick) { fg, _ -> fg },
             ) { s, src, p, locked, fg ->
                 val interactive = service.getSystemService(PowerManager::class.java)?.isInteractive != false
                 // Veille elle-même au premier plan compte comme « au repos » (sinon elle se fermerait).
@@ -106,33 +143,18 @@ private class StandbyRuntime(private val env: AddonEnv) : AutoCloseable {
             }
         }
         // Maintien de Veille : débranchement ou verticale seulement.
-        jobs += scope.launch {
+        scope.launch {
             combine(env.controller.settings.map { it.standby.charger }, source, posture) { c, src, p -> StandbyLogic.keep(src, c, p) }
                 .distinctUntilChanged()
                 .collect { StandbyState.setKeep(it) }
-        }
-        // Dernier « pense à toi » d'Écho (page Écho).
-        jobs += scope.launch {
-            NotificationRepository.events.filterIsInstance<NotificationEvent.Posted>()
-                .filter { it.sbn.packageName == EchoModule.ECHO_PACKAGE && it.sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
-                .collect { e ->
-                    val x = e.sbn.notification.extras
-                    StandbyState.setEcho(
-                        EchoThought(
-                            x.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
-                            x.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
-                            System.currentTimeMillis(),
-                        ),
-                    )
-                }
         }
     }
 
     private fun listen() {
         if (listening) return
         val sensor = sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
-        // Cadence « UI » (~60 ms) : bascule vite détectée ; capteur actif seulement pendant la charge.
-        listening = sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        // Cadence normale (~200 ms) : la sortie est de toute façon confirmée sur 0,8 s.
+        listening = sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
     }
 
     private fun stopListening() {
@@ -142,10 +164,15 @@ private class StandbyRuntime(private val env: AddonEnv) : AutoCloseable {
         posture.value = Posture.UNKNOWN
     }
 
+    private fun reset() {
+        stopListening()
+        source.value = PowerSource.NONE
+        StandbyState.setConditions(false)
+    }
+
     override fun close() {
         jobs.forEach { it.cancel() }
         jobs.clear()
-        stopListening()
-        StandbyState.setConditions(false)
+        reset()
     }
 }

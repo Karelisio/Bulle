@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.11.5
+**Corrections (audit)**
+- Veille : la quitter par Accueil ou ouvrir une autre appli rend la main à l'île, aux Bords, au Volet et au Halo. Ils restaient coupés tant que Veille n'était pas fermée.
+- Plein écran : après une oscillation, la détection se met en pause 2 minutes puis reprend. Elle restait coupée jusqu'à la reconnexion du service, et l'île passait par-dessus les vidéos. Seuil relevé pour ne plus réagir à un usage normal.
+- Halo écran éteint : le téléphone n'est plus reverrouillé si tu l'as déverrouillé entre-temps ou si un appel arrive.
+- Halo : un halo interrompu par l'extinction de l'écran ne se rejoue plus au rallumage ; « nouveau morceau » respecte l'écran éteint et l'économie d'énergie.
+- Volet : ses zones ne s'ouvrent plus par-dessus Veille.
+- Bords : un geste interrompu (zone désactivée doigt posé) est annulé proprement.
+
+**Batterie**
+- Animations de l'île compacte (musique, météo, téléchargements, activités, alertes) à 30 images/s au lieu de 120, figées en économie d'énergie.
+- Bords : la fenêtre du retour visuel est retirée après chaque geste.
+- Veille lancée à la main sur batterie : l'écran peut de nouveau s'éteindre après 30 minutes.
+- Veille désactivée : plus aucune surveillance. Activée : capteur d'orientation plus lent, contrôle périodique seulement en charge.
+- Règles automatiques : aucune écoute système sans règle activée.
+- Alertes : permissions revérifiées au changement d'appli, plus toutes les 20 s.
+- Écran : la position de l'île n'est recalculée que si le sens, la définition ou l'encoche changent.
+
+**Nettoyage**
+- Code mort retiré ; expiration des contenus et préparation de l'écran Veille mises en commun.
+
 ## 0.11.4
 **Publication**
 - Chaîne de build commune à toutes les applis : tests, lint et APK vérifiés en parallèle, release publiée sans recompiler.

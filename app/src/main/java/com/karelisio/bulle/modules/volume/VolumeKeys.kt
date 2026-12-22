@@ -306,10 +306,6 @@ object VolumeKeys {
     }
 
     /**
-     * Ouvre le choix de la sortie audio, comme la carte média du Volet : sélecteur de Paramètres
-     * (Android 14+), sinon sélecteur de MediaRouter2, sinon réglages Bluetooth.
-     */
-    /**
      * Affiche le panneau de volume du système (celui de MagicOS donne le volume par appli) :
      * l'île se referme puis le flux est « ajusté » sans changement avec l'interface système.
      */
@@ -322,6 +318,10 @@ object VolumeKeys {
             .onFailure { runCatching { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI) } }
     }
 
+    /**
+     * Ouvre le choix de la sortie audio, comme la carte média du Volet : sélecteur de Paramètres
+     * (Android 14+), sinon sélecteur de MediaRouter2, sinon réglages Bluetooth.
+     */
     fun openOutputSwitcher(context: Context, close: () -> Unit) {
         com.karelisio.bulle.island.IslandLog.log("Sortie audio : bouton de la bulle Volume")
         runCatching { keepAlive(force = true) }

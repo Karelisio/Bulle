@@ -1,23 +1,13 @@
 package com.karelisio.bulle.modules.standby
 
 import android.service.dreams.DreamService
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import com.karelisio.bulle.core.settings.BulleSettings
-import com.karelisio.bulle.core.settings.SettingsRepository
-import com.karelisio.bulle.island.IslandAccessibilityService
 import com.karelisio.bulle.island.IslandLog
-import com.karelisio.bulle.island.IslandOcclusion
 import com.karelisio.bulle.island.overlay.OverlayOwner
-import com.karelisio.bulle.modules.standby.ui.StandbyInputs
 import com.karelisio.bulle.modules.standby.ui.StandbyScreen
-import com.karelisio.bulle.modules.standby.ui.rememberNow
+import com.karelisio.bulle.modules.standby.ui.rememberStandbyInputs
 import com.karelisio.bulle.ui.theme.BulleTheme
-import kotlinx.coroutines.flow.flowOf
-import java.util.Calendar
 
 /**
  * Veille comme économiseur d'écran Android (Paramètres › Affichage › Économiseur d'écran,
@@ -38,17 +28,7 @@ class StandbyDreamService : DreamService() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 BulleTheme(dark = true) {
-                    val settings by remember { SettingsRepository.flow(this@StandbyDreamService) }.collectAsState(BulleSettings())
-                    val controller by IslandAccessibilityService.controller.collectAsState()
-                    val contents by remember(controller) { controller?.contents ?: flowOf(emptyList()) }.collectAsState(emptyList())
-                    val echo by StandbyState.echo.collectAsState()
-                    val now = rememberNow(seconds = false)
-                    val s = settings.standby
-                    val c = Calendar.getInstance().apply { timeInMillis = now }
-                    val night = StandbyLogic.isNight(
-                        s.nightMode, c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), s.nightStart, s.nightEnd, null, s.darkLux,
-                    )
-                    StandbyScreen(StandbyInputs(s, night, contents, controller, echo), exiting = false, onExited = {})
+                    StandbyScreen(rememberStandbyInputs(), exiting = false, onExited = {})
                 }
             }
         }
@@ -61,15 +41,13 @@ class StandbyDreamService : DreamService() {
         super.onDreamingStarted()
         StandbyState.setDreaming(true)
         com.karelisio.bulle.system.ModuleUsage.record(this, com.karelisio.bulle.system.TrackedModule.STANDBY)
-        StandbyState.setActive(true)
-        IslandOcclusion.set(StandbyActivity.OCCLUSION_TAG, true)
+        StandbyState.setShown(SCREEN, true)
         IslandLog.log("Veille : économiseur d'écran")
     }
 
     override fun onDreamingStopped() {
         StandbyState.setDreaming(false)
-        StandbyState.setActive(false)
-        IslandOcclusion.set(StandbyActivity.OCCLUSION_TAG, false)
+        StandbyState.setShown(SCREEN, false)
         // Économiseur interrompu (notification qui réveille l'écran…) alors que le téléphone est
         // toujours branché à l'horizontale et verrouillé : l'activité Veille reprend le relais.
         val app = applicationContext
@@ -86,5 +64,9 @@ class StandbyDreamService : DreamService() {
     override fun onDetachedFromWindow() {
         owner.onDestroy()
         super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        const val SCREEN = "standby-dream"
     }
 }

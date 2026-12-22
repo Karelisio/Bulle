@@ -12,15 +12,14 @@ import com.karelisio.bulle.R
 import com.karelisio.bulle.core.island.IslandContent
 import com.karelisio.bulle.core.island.IslandModule
 import com.karelisio.bulle.core.island.ModuleEnv
+import com.karelisio.bulle.core.island.withoutExpired
 import com.karelisio.bulle.modules.volet.notifications.AppLabels
 import com.karelisio.bulle.modules.volet.notifications.NotifInput
 import com.karelisio.bulle.modules.volet.notifications.NotifModelFactory
 import com.karelisio.bulle.modules.volet.notifications.RankInfo
 import com.karelisio.bulle.notifications.NotificationEvent
 import com.karelisio.bulle.notifications.NotificationRepository
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +28,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -79,7 +77,6 @@ object MessagesModule : IslandModule {
         val contentKey: String get() = "messages:${info.key}:$seq"
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     override fun contents(env: ModuleEnv): Flow<List<IslandContent>> = channelFlow {
         val ctx = env.context.applicationContext
         val prefs = MessagesPrefs.loaded(ctx)
@@ -138,16 +135,8 @@ object MessagesModule : IslandModule {
                 }
             }
         }
-            .transformLatest { list ->
-                // Retire les contenus expirés : leur clé disparaît, un message balayé pourra revenir.
-                while (true) {
-                    val now = SystemClock.elapsedRealtime()
-                    val alive = list.filter { (it.expiresAt ?: Long.MAX_VALUE) > now }
-                    emit(alive)
-                    val next = alive.mapNotNull { it.expiresAt }.minOrNull() ?: break
-                    delay((next - now).coerceAtLeast(1) + 50)
-                }
-            }
+            // La clé d'un contenu expiré disparaît : un message balayé pourra revenir.
+            .withoutExpired()
             .distinctUntilChanged()
             .collect { send(it) }
     }
