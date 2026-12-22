@@ -374,7 +374,7 @@ private fun Modifier.dropIn(): Modifier = composed {
 /** Bandeau : notifications que le système refuse d'effacer, masquées dans Bulle. */
 @Composable
 internal fun RefusalBanner(notice: RefusalNotice, onDisable: () -> Unit, onShow: () -> Unit, modifier: Modifier = Modifier) {
-    androidx.compose.material3.Surface(
+    com.karelisio.bulle.ui.glass.Surface(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = modifier.fillMaxWidth(),

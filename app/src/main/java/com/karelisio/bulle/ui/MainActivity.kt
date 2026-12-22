@@ -1,5 +1,6 @@
 package com.karelisio.bulle.ui
 
+import com.karelisio.bulle.ui.glass.GlassApp
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.os.Bundle
@@ -94,17 +95,19 @@ class MainActivity : AppCompatActivity() {
         setContent {
             BulleTheme(highContrast = com.karelisio.bulle.ui.theme.rememberHighContrast()) {
                 val done = onboardingDone ?: return@BulleTheme
-                // Premier lancement : onboarding, puis fondu vers l'appli.
-                AnimatedContent(
-                    targetState = done,
-                    transitionSpec = { (fadeIn(tween(500)) + scaleIn(tween(500), initialScale = 0.96f)).togetherWith(fadeOut(tween(250))) },
-                    label = "onboarding",
-                ) { finished ->
-                    if (finished) {
-                        BulleNavHost(pendingRoute = pendingRoute, onRouteOpened = { pendingRoute = null })
-                        UpdateHost()
-                    } else {
-                        OnboardingScreen(onFinished = { onboardingDone = true })
+                GlassApp {
+                    // Premier lancement : onboarding, puis fondu vers l'appli.
+                    AnimatedContent(
+                        targetState = done,
+                        transitionSpec = { (fadeIn(tween(500)) + scaleIn(tween(500), initialScale = 0.96f)).togetherWith(fadeOut(tween(250))) },
+                        label = "onboarding",
+                    ) { finished ->
+                        if (finished) {
+                            BulleNavHost(pendingRoute = pendingRoute, onRouteOpened = { pendingRoute = null })
+                            UpdateHost()
+                        } else {
+                            OnboardingScreen(onFinished = { onboardingDone = true })
+                        }
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package com.karelisio.bulle.ui.settings
 
+import com.karelisio.bulle.core.settings.AppLook
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -48,7 +49,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.animation.togetherWith
 import com.karelisio.bulle.ui.stylepacks.EntryAnimationsScreen
 import com.karelisio.bulle.ui.stylepacks.StylePacksScreen
-import androidx.compose.material3.Card
+import com.karelisio.bulle.ui.glass.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -175,6 +176,36 @@ private fun StyleMain(onBack: () -> Unit, onOpenStylePacks: () -> Unit, onOpenEn
                     icon = Icons.Rounded.Palette,
                     onClick = onOpenStylePacks,
                 )
+                Section(stringResource(R.string.style_look), 0) {
+                    val look = settings.look
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        AppLook.entries.forEachIndexed { i, l ->
+                            SegmentedButton(
+                                selected = look.look == l,
+                                onClick = { edit { it.copy(look = it.look.copy(look = l)) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, AppLook.entries.size),
+                            ) { Text(stringResource(if (l == AppLook.GLASS) R.string.style_look_glass else R.string.style_look_material)) }
+                        }
+                    }
+                    AnimatedVisibility(look.look == AppLook.GLASS, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                        Column {
+                            Spacer(Modifier.height(12.dp))
+                            Row {
+                                Text(stringResource(R.string.style_look_reflections), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                                Text("${(look.reflections * 100).roundToInt()} %", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                            val reflections = rememberLiveValue(look.reflections) { v ->
+                                SettingsRepository.update(context) { it.copy(look = it.look.copy(reflections = v)) }
+                            }
+                            Slider(value = reflections.value, onValueChange = reflections::drag, onValueChangeFinished = reflections::finish, valueRange = 0f..1f)
+                            Text(
+                                stringResource(R.string.style_look_glass_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
                 Section(stringResource(R.string.style_shape), 0) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         IslandShape.entries.forEach { shape ->

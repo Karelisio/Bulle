@@ -1,5 +1,8 @@
 package com.karelisio.bulle.modules.volet.qs
 
+import com.karelisio.bulle.ui.glass.glassRect
+import com.karelisio.bulle.ui.glass.glass
+import com.karelisio.bulle.ui.glass.LocalGlass
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -406,6 +409,7 @@ private fun QsTileView(
     val chipOnExpanded = scheme.onPrimary.copy(alpha = 0.18f).compositeOver(scheme.primary)
     val iconTint = if (active) scheme.onPrimary else scheme.onSurfaceVariant
     val textColor = if (active) scheme.onPrimary else scheme.onSurface
+    val glass = LocalGlass.current
 
     Layout(
         modifier = modifier
@@ -417,13 +421,25 @@ private fun QsTileView(
                 scaleX = s
                 scaleY = s
             }
-            .drawBehind {
-                val e = if (inRow) expansion() else 1f
-                if (e <= 0.01f) return@drawBehind
-                val r = lerp(size.height / 2f, min(cornerRadius.toPx(), size.height / 2f), e)
-                val c = if (active) scheme.primary else lerp(containerOff, scheme.primaryContainer, flash.value)
-                drawRoundRect(c.copy(alpha = c.alpha * e), cornerRadius = CornerRadius(r))
-            }
+            .then(
+                if (glass != null) {
+                    Modifier.glass(glass, glow = { max(pulse.value, flash.value).coerceIn(0f, 1f) }) {
+                        val e = if (inRow) expansion().coerceIn(0f, 1f) else 1f
+                        val r = lerp(size.height / 2f, min(cornerRadius.toPx(), size.height / 2f), e)
+                        // Tuile active : nettement teintée, pour se lire d'un coup d'œil.
+                        val on = morphProgress.value.coerceIn(0f, 1f)
+                        glassRect(lerp(containerOff.copy(alpha = 0.42f), scheme.primary.copy(alpha = 0.78f), on), r)
+                    }
+                } else {
+                    Modifier.drawBehind {
+                        val e = if (inRow) expansion() else 1f
+                        if (e <= 0.01f) return@drawBehind
+                        val r = lerp(size.height / 2f, min(cornerRadius.toPx(), size.height / 2f), e)
+                        val c = if (active) scheme.primary else lerp(containerOff, scheme.primaryContainer, flash.value)
+                        drawRoundRect(c.copy(alpha = c.alpha * e), cornerRadius = CornerRadius(r))
+                    }
+                },
+            )
             .semantics {
                 if (stateText != null) stateDescription = stateText
             }
@@ -459,6 +475,11 @@ private fun QsTileView(
                     }
                     .drawBehind {
                         val e = if (inRow) expansion() else 1f
+                        if (glass != null) {
+                            // Le verre porte déjà la tuile : pastille à peine marquée, grille dépliée seulement.
+                            drawRect((if (active) scheme.onPrimary else scheme.onSurface).copy(alpha = 0.12f * e.coerceIn(0f, 1f)))
+                            return@drawBehind
+                        }
                         val chipColor = if (active) lerp(scheme.primary, chipOnExpanded, e)
                         else lerp(chipOff, scheme.primary.copy(alpha = 0.35f).compositeOver(chipOff), flash.value)
                         drawRect(chipColor)

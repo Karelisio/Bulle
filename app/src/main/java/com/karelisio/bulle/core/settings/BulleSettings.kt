@@ -26,6 +26,8 @@ data class BulleSettings(
     val visibility: VisibilitySettings = VisibilitySettings(),
     val motion: MotionSettings = MotionSettings(),
     val style: StyleSettings = StyleSettings(),
+    /** Style de l'interface : Material ou Liquid Glass. */
+    val look: LookSettings = LookSettings(),
     val gestures: GestureSettings = GestureSettings(),
     val deck: DeckSettings = DeckSettings(),
     val rules: RulesSettings = RulesSettings(),

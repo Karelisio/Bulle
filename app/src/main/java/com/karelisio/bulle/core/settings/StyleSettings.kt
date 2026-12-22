@@ -58,3 +58,15 @@ data class StyleSettings(
     /** Île vide (rien à afficher) : invisible, mais toujours touchable pour les gestes (Deck…). */
     val hideWhenIdle: Boolean = true,
 )
+
+/** Matière de l'interface : Material 3 (défaut) ou verre liquide. */
+@Serializable
+enum class AppLook { MATERIAL, GLASS }
+
+/** Style de l'interface, commun au Volet, à l'île et aux écrans de l'appli. */
+@Serializable
+data class LookSettings(
+    val look: AppLook = AppLook.MATERIAL,
+    /** Intensité des reflets du verre (0 – 1). */
+    val reflections: Float = 0.7f,
+)

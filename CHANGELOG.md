@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0
+**Nouveau style : Liquid Glass**
+- Réglages → Style → Interface : « Material » (par défaut, inchangé) ou « Liquid Glass », avec l'intensité des reflets.
+- Volet : tuiles, luminosité, média et notifications en verre. Les bords déforment et renvoient les couleurs de l'écran affiché derrière ; la tuile touchée s'illumine.
+- Fond du Volet : l'écran flouté apparaît derrière, même quand le système n'offre pas le flou des fenêtres (MagicOS). Son opacité suit le réglage du Volet et se renforce sur un écran très clair, pour garder le texte lisible.
+- Île : bulle en verre sombre ; ouverte, elle reflète l'écran.
+- Écrans de Bulle : cartes et barre de navigation en verre sur un fond coloré aux couleurs du thème.
+- Les reflets suivent l'inclinaison du téléphone.
+- Pour les reflets, Bulle capture l'écran une fois à l'ouverture du Volet ou de l'île. L'image reste en mémoire et est effacée à la fermeture ; rien n'est capturé en style Material. La description du service d'accessibilité le précise.
+- Économie d'énergie : ni capture ni capteur, verre simplifié. Contraste élevé : surfaces pleines.
+
 ## 0.11.5
 **Corrections (audit)**
 - Veille : la quitter par Accueil ou ouvrir une autre appli rend la main à l'île, aux Bords, au Volet et au Halo. Ils restaient coupés tant que Veille n'était pas fermée.

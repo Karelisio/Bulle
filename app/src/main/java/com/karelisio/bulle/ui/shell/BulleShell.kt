@@ -127,7 +127,7 @@ fun ShellScreen(
             }
 
             // Voile en dégradé sous la pilule : le contenu s'efface au lieu d'entrer en collision.
-            val bg = MaterialTheme.colorScheme.background
+            val bg = MaterialTheme.colorScheme.surface
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
