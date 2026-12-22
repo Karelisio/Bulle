@@ -1,5 +1,6 @@
 package com.karelisio.bulle.modules.volet.media
 
+import com.karelisio.bulle.ui.glass.glassBackground
 import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -214,7 +215,7 @@ fun MediaCard(
                 }
             }
             .clip(shape)
-            .background(container)
+            .glassBackground(container, shape)
             .clickable(onClickLabel = openLabel, role = Role.Button) {
                 if (haptics) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 actions.open()

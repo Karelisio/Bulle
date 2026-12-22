@@ -1,5 +1,8 @@
 package com.karelisio.bulle.modules.volet
 
+import com.karelisio.bulle.ui.glass.glassState
+import com.karelisio.bulle.ui.glass.GlassState
+import com.karelisio.bulle.ui.glass.GlassCapture
 import android.accessibilityservice.AccessibilityService
 import android.app.PendingIntent
 import android.content.Context
@@ -68,6 +71,11 @@ class VoletController(
     override var haptics by mutableStateOf(true)
         private set
 
+    /** Verre du style Liquid Glass (null : style Material). */
+    var glass by mutableStateOf<GlassState?>(null)
+        private set
+    private var captureJob: Job? = null
+
     /** Progression du geste Retour prédictif (0 – 1). */
     var backProgress by mutableFloatStateOf(0f)
         private set
@@ -87,6 +95,13 @@ class VoletController(
     private val jobs = mutableListOf<Job>()
 
     fun start() {
+        jobs += scope.launch {
+            island.storedSettings.map { it.look }.distinctUntilChanged().collect { look ->
+                glass = look.glassState()?.apply { motion = { anim.value } }
+            }
+        }
+        // Rotation volet ouvert : la capture ne correspond plus à l'écran.
+        jobs += scope.launch { island.screenEnv.map { it.landscape }.distinctUntilChanged().collect { glass?.clear() } }
         jobs += scope.launch { settingsFlow.collect { settings = it; if (!it.enabled) closeNow() } }
         jobs += scope.launch {
             island.storedSettings.map { it.motion.haptics }.distinctUntilChanged().collect { haptics = it }
@@ -273,6 +288,12 @@ class VoletController(
 
     private fun ensurePanel(): Boolean {
         if (panel != null) return true
+        // Reflets du verre : capture demandée avant l'ajout du panneau, pour ne pas y figurer.
+        glass?.let { g ->
+            captureJob = scope.launch(androidx.compose.ui.platform.AndroidUiDispatcher.Main, CoroutineStart.UNDISPATCHED) {
+                GlassCapture.take(service)?.let { g.show(it) }
+            }
+        }
         val p = VoletPanelWindow(service)
         p.onBack = {
             if (anim.value > 1.05f) collapseToHalf() else close()
@@ -281,6 +302,7 @@ class VoletController(
         p.onBackProgress = { backProgress = it }
         if (!p.show { VoletPanel(this) }) {
             p.destroy()
+            captureJob?.cancel()
             return false
         }
         // Focusable pendant l'ouverture : touche Retour et saisie (réponse directe).
@@ -325,6 +347,8 @@ class VoletController(
         settleJob?.cancel()
         blurJob?.cancel()
         blurJob = null
+        captureJob?.cancel()
+        glass?.clear()
         panel?.destroy()
         panel = null
         editingTiles = false

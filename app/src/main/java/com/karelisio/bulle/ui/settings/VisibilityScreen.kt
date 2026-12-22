@@ -1,5 +1,7 @@
 package com.karelisio.bulle.ui.settings
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -141,6 +143,7 @@ fun VisibilityScreen(onBack: () -> Unit) {
 @Composable
 private fun AppsHeader(title: String, desc: String, index: Int, enabled: Boolean = true, onAdd: () -> Unit) {
     ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(title, color = MaterialTheme.colorScheme.primary) },
         supportingContent = { Text(desc) },
         trailingContent = {
@@ -154,6 +157,7 @@ private fun AppsHeader(title: String, desc: String, index: Int, enabled: Boolean
 @Composable
 private fun AppRow(app: AppEntry?, pkg: String, modifier: Modifier, onRemove: () -> Unit) {
     ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(app?.label ?: pkg) },
         leadingContent = { if (app != null) AppIcon(app, 40.dp) },
         trailingContent = {
@@ -166,6 +170,7 @@ private fun AppRow(app: AppEntry?, pkg: String, modifier: Modifier, onRemove: ()
 @Composable
 private fun Toggle(title: String, desc: String?, checked: Boolean, index: Int, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(title) },
         supportingContent = desc?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = onChange, enabled = enabled) },

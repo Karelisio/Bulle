@@ -1,5 +1,9 @@
 package com.karelisio.bulle.modules.volet.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.karelisio.bulle.ui.theme.rememberHighContrast
+import com.karelisio.bulle.ui.glass.LocalGlass
+import com.karelisio.bulle.ui.glass.GlassTilt
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
@@ -74,7 +78,14 @@ import kotlin.math.min
 fun VoletPanel(host: VoletController) {
     BulleTheme {
         // Réglage « Retour haptique » coupé : toutes les vibrations du panneau sont neutralisées.
-        ProvideVoletHaptics(host.haptics) { VoletPanelContent(host, backProgress = { host.backProgress }) }
+        ProvideVoletHaptics(host.haptics) {
+            // Contraste élevé : surfaces pleines, quel que soit le style choisi.
+            val glass = if (rememberHighContrast()) null else host.glass
+            GlassTilt(glass)
+            CompositionLocalProvider(LocalGlass provides glass) {
+                VoletPanelContent(host, backProgress = { host.backProgress })
+            }
+        }
     }
 }
 

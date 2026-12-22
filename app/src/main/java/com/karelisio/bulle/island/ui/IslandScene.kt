@@ -1,5 +1,12 @@
 package com.karelisio.bulle.island.ui
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.karelisio.bulle.ui.glass.glassState
+import com.karelisio.bulle.ui.glass.glass
+import com.karelisio.bulle.ui.glass.GlassTilt
+import com.karelisio.bulle.ui.glass.GlassSupported
+import com.karelisio.bulle.ui.glass.GlassState
+import com.karelisio.bulle.ui.glass.GlassCapture
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -123,6 +130,9 @@ private val ExpandedMaxWidth = 440.dp
 private val ExpandedCorner = 34.dp
 private val ShadowMargin = 10.dp
 
+/** Part de teinte de l'île en verre : assez sombre pour le texte blanc et pour fondre la caméra. */
+private const val GLASS_TINT = 0.55f
+
 @Composable
 fun IslandScene(controller: IslandController) {
     val state by controller.state.collectAsStateWithLifecycle()
@@ -151,7 +161,11 @@ fun IslandScene(controller: IslandController) {
             LocalContentColor provides Color.White,
             androidx.compose.ui.platform.LocalHapticFeedback provides islandHaptics,
         ) {
-            IslandSurface(state, controller, a11ySettings, highContrast)
+            val look = settingsState.look
+            val glass = remember(look, highContrast) { if (highContrast) null else look.glassState() }
+            // Capteur seulement carte ouverte : la bulle compacte peut rester affichée des heures.
+            GlassTilt(glass?.takeIf { state.visible && state.expanded })
+            IslandSurface(state, controller, a11ySettings, highContrast, glass)
         }
     }
 }
@@ -162,6 +176,7 @@ private fun IslandSurface(
     controller: IslandController,
     a11ySettings: AccessibilitySettings = AccessibilitySettings(),
     highContrast: Boolean = false,
+    glass: GlassState? = null,
 ) {
     val g = state.geometry
     if (g.width == 0) return
@@ -180,7 +195,7 @@ private fun IslandSurface(
     // --- Style ---
     val style = state.style
     val scheme = MaterialTheme.colorScheme
-    val fill = islandFill(style, scheme)
+    val fill = islandFill(style, scheme).let { if (glass != null) it.copy(alpha = GLASS_TINT) else it }
     // Contraste élevé : fin contour clair (1 dp) autour de l'île, sauf si un contour est déjà choisi.
     val hcOutline = highContrast && a11ySettings.islandOutline && !style.outline
     val outlineOn = style.outline || hcOutline
@@ -365,6 +380,15 @@ private fun IslandSurface(
         launch { expandedAlpha.animateTo(if (mode == Mode.EXPANDED) 1f else 0f, if (mode == Mode.EXPANDED) motion.contentIn() else motion.contentOut()) }
     }
 
+    // Verre : l'écran n'est capturé que carte ouverte (compacte, l'île reste trop longtemps
+    // affichée pour qu'une image figée soit juste).
+    val service = androidx.compose.ui.platform.LocalContext.current as? android.accessibilityservice.AccessibilityService
+    LaunchedEffect(glass, mode == Mode.EXPANDED) {
+        if (glass == null) return@LaunchedEffect
+        if (mode == Mode.EXPANDED) service?.let { GlassCapture.take(it) }?.let { glass.show(it) }
+        else if (glass.backdrop != null) glass.hide()
+    }
+
     // Changement de mode de rendu (TalkBack activé / coupé) : replacer la fenêtre tout de suite.
     LaunchedEffect(stable) { burstState.lastRequest?.let(::applyWin) }
 
@@ -407,7 +431,7 @@ private fun IslandSurface(
         contentAlignment = Alignment.TopCenter,
     ) {
         // Fond noir « liquide » commun aux deux bulles (Android 13+).
-        LiquidBackground(smoothK = with(density) { 10.dp.toPx() }) {
+        val bubbles: DrawScope.() -> LiquidGeometry = {
             LiquidGeometry(
                 fill = fill,
                 outline = outlineColor,
@@ -425,6 +449,8 @@ private fun IslandSurface(
                 smoothing = smoothing,
             )
         }
+        if (glass != null && GlassSupported) Box(Modifier.fillMaxSize().glass(glass, smoothK = 10.dp, geometry = bubbles))
+        else LiquidBackground(smoothK = with(density) { 10.dp.toPx() }, geometry = bubbles)
         Box(
             Modifier
                 .wrapContentSize(Alignment.TopCenter, unbounded = true)
@@ -441,7 +467,7 @@ private fun IslandSurface(
                     val c = anim.corner.value.coerceAtLeast(0f)
                     shape = islandShape(c * topFrac, c * bottomFrac, smoothing)
                     clip = true
-                    shadowElevation = if (mode == Mode.EXPANDED || (style.shadow && mode != Mode.HIDDEN)) 8.dp.toPx() else 0f
+                    shadowElevation = if (glass != null) 0f else if (mode == Mode.EXPANDED || (style.shadow && mode != Mode.HIDDEN)) 8.dp.toPx() else 0f
                 }
                 .then(if (LiquidSupported) Modifier else Modifier.background(fill))
                 .drawWithContent {

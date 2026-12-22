@@ -1,5 +1,6 @@
 package com.karelisio.bulle.modules.volet.qs
 
+import com.karelisio.bulle.ui.glass.glassBackground
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -154,7 +155,7 @@ internal fun BrightnessSlider(host: VoletHost, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(50))
-            .background(scheme.surfaceContainerHighest)
+            .glassBackground(scheme.surfaceContainerHighest, RoundedCornerShape(50))
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(target, 0f..1f, BrightnessCurve.STEPS - 1)

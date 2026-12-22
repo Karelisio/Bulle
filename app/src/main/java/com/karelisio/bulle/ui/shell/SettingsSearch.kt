@@ -23,7 +23,7 @@ object SettingsSearch {
         Routes.RELIABILITY to listOf("fiabilité", "journal", "adb", "shizuku", "réactiver", "rapport", "diagnostic", "magicos", "test"),
         Routes.PERMISSIONS to listOf("autorisations", "permissions", "écran de verrouillage", "pop-up", "photos", "accessibilité"),
         Routes.BACKUP to listOf("sauvegarde", "restaurer", "exporter", "importer", "dossier", "drive"),
-        Routes.STYLE to listOf("style", "couleur", "forme", "contour", "taille", "police", "animation", "flou"),
+        Routes.STYLE to listOf("style", "couleur", "forme", "contour", "taille", "police", "animation", "flou", "verre", "liquid glass", "reflets"),
         Routes.POSITION to listOf("position", "caméra", "décalage", "réglage fin"),
         Routes.VISIBILITY to listOf("masquage", "plein écran", "paysage", "applis masquées", "verrouillage"),
         Routes.GESTURES to listOf("gestes", "toucher", "double", "appui long", "glisser", "actions"),

@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -30,7 +30,28 @@ class LiquidGeometry(
     val alpha: Float,
     /** Lissage des angles (0 = arcs de cercle, 1 = superellipse). */
     val smoothing: Float = 0f,
-)
+) {
+    /**
+     * Zone à dessiner : les bulles seules (l'union douce ne déborde pas de plus de smoothK / 4,
+     * + anticrénelage). Évite d'évaluer le champ de distance sur toute la fenêtre.
+     */
+    fun bounds(pad: Float, size: Size): Rect {
+        var left = mainCenterX - mainHalfW
+        var top = mainCenterY - mainHalfH
+        var right = mainCenterX + mainHalfW
+        var bottom = mainCenterY + mainHalfH
+        if (secRadius > 0.5f) {
+            left = minOf(left, secCenterX - secRadius)
+            top = minOf(top, secCenterY - secRadius)
+            right = maxOf(right, secCenterX + secRadius)
+            bottom = maxOf(bottom, secCenterY + secRadius)
+        }
+        return Rect(
+            (left - pad).coerceAtLeast(0f), (top - pad).coerceAtLeast(0f),
+            (right + pad).coerceAtMost(size.width), (bottom + pad).coerceAtMost(size.height),
+        )
+    }
+}
 
 /**
  * Fond de l'île en « métaballe » (Android 13+) : la bulle principale et la secondaire
@@ -41,6 +62,24 @@ val LiquidSupported: Boolean by lazy {
     // Le shader est compilé une fois : en cas d'échec sur un appareil, repli sur le rendu simple.
     Build.VERSION.SDK_INT >= 33 && runCatching { RuntimeShader(LIQUID_AGSL) }.isSuccess
 }
+
+/** Champs de distance communs au fond de l'île et au verre (ui/glass). */
+internal const val SDF_AGSL = """
+// Rectangle arrondi avec des rayons différents en haut et en bas (y vers le bas).
+// Coins : norme p d'exposant n (2 = arc de cercle exact, plus = superellipse « squircle »).
+float sdRoundRect(float2 p, float2 b, float rTop, float rBottom, float n) {
+    float r = p.y < 0.0 ? rTop : rBottom;
+    float2 q = abs(p) - b + r;
+    float2 m = max(q, 0.0);
+    float l = n < 2.001 ? length(m) : pow(pow(m.x, n) + pow(m.y, n), 1.0 / n);
+    return l + min(max(q.x, q.y), 0.0) - r;
+}
+
+float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+"""
 
 /** Shader de la scission liquide (réutilisé par la goutte des Bords). */
 internal const val LIQUID_AGSL = """
@@ -56,22 +95,7 @@ uniform float4 fillColor;
 uniform float4 outlineColor;
 uniform float outlineWidth;
 uniform float cornerExp;
-
-// Rectangle arrondi avec des rayons différents en haut et en bas (y vers le bas).
-// Coins : norme p d'exposant n (2 = arc de cercle exact, plus = superellipse « squircle »).
-float sdRoundRect(float2 p, float2 b, float rTop, float rBottom, float n) {
-    float r = p.y < 0.0 ? rTop : rBottom;
-    float2 q = abs(p) - b + r;
-    float2 m = max(q, 0.0);
-    float l = n < 2.001 ? length(m) : pow(pow(m.x, n) + pow(m.y, n), 1.0 / n);
-    return l + min(max(q.x, q.y), 0.0) - r;
-}
-
-float smin(float a, float b, float k) {
-    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-    return mix(b, a, h) - k * h * (1.0 - h);
-}
-
+""" + SDF_AGSL + """
 half4 main(float2 p) {
     float d = sdRoundRect(p - mainCenter, mainHalf, topCorner, mainCorner, cornerExp);
     if (secRadius > 0.5) {
@@ -108,25 +132,8 @@ private class LiquidShader {
         shader.setFloatUniform("outlineColor", g.outline.red, g.outline.green, g.outline.blue, g.outline.alpha)
         shader.setFloatUniform("outlineWidth", g.outlineWidth)
         if (g.alpha <= 0f) return
-        // Le shader ne couvre que la zone des bulles : l'union douce ne déborde pas de plus de
-        // smoothK / 4 (+ anticrénelage). Évite d'évaluer le champ de distance sur toute la fenêtre.
-        val pad = smoothK * 0.25f + 2f
-        var left = g.mainCenterX - g.mainHalfW
-        var top = g.mainCenterY - g.mainHalfH
-        var right = g.mainCenterX + g.mainHalfW
-        var bottom = g.mainCenterY + g.mainHalfH
-        if (g.secRadius > 0.5f) {
-            left = minOf(left, g.secCenterX - g.secRadius)
-            top = minOf(top, g.secCenterY - g.secRadius)
-            right = maxOf(right, g.secCenterX + g.secRadius)
-            bottom = maxOf(bottom, g.secCenterY + g.secRadius)
-        }
-        left = (left - pad).coerceAtLeast(0f)
-        top = (top - pad).coerceAtLeast(0f)
-        right = (right + pad).coerceAtMost(size.width)
-        bottom = (bottom + pad).coerceAtMost(size.height)
-        if (right <= left || bottom <= top) return
-        drawRect(brush, topLeft = Offset(left, top), size = Size(right - left, bottom - top))
+        val b = g.bounds(smoothK * 0.25f + 2f, size)
+        if (!b.isEmpty) drawRect(brush, topLeft = b.topLeft, size = Size(b.width, b.height))
     }
 }
 

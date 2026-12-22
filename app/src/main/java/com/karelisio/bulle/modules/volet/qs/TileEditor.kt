@@ -1,5 +1,6 @@
 package com.karelisio.bulle.modules.volet.qs
 
+import com.karelisio.bulle.ui.glass.glassBackground
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
@@ -369,7 +370,7 @@ private fun EditTile(
         modifier
             .height(60.dp)
             .clip(RoundedCornerShape(corner))
-            .background(scheme.surfaceContainerHigh)
+            .glassBackground(scheme.surfaceContainerHigh, RoundedCornerShape(corner))
             .padding(start = 10.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

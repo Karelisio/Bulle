@@ -1,5 +1,6 @@
 package com.karelisio.bulle.modules.volet.background
 
+import com.karelisio.bulle.ui.glass.glassBackground
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -90,7 +91,7 @@ fun BackgroundAppsChip(count: Int, open: Boolean, onClick: () -> Unit, modifier:
             .height(if (compact) 36.dp else 40.dp)
             .widthIn(min = if (compact) 36.dp else 40.dp)
             .clip(CircleShape)
-            .background(if (open) scheme.primary else scheme.secondaryContainer)
+            .glassBackground(if (open) scheme.primary else scheme.secondaryContainer, CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -126,7 +127,7 @@ fun BackgroundAppsPanel(host: VoletHost, apps: List<BackgroundApp>, visible: Boo
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp, vertical = 4.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .glassBackground(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
                 .padding(vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {

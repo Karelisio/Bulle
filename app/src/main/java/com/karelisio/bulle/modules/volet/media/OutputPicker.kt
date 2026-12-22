@@ -1,5 +1,8 @@
 package com.karelisio.bulle.modules.volet.media
 
+import androidx.compose.ui.graphics.Color
+import com.karelisio.bulle.ui.glass.LocalGlass
+import com.karelisio.bulle.ui.glass.glassBackground
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,7 +72,7 @@ fun OutputPicker(
             .fillMaxWidth()
             .padding(top = 8.dp)
             .clip(shape)
-            .background(scheme.surfaceContainerHigh)
+            .glassBackground(scheme.surfaceContainerHigh, shape)
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -108,7 +111,7 @@ private fun PickerRow(icon: ImageVector, label: String, selected: Boolean?, enab
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (on) scheme.primaryContainer else scheme.surfaceContainerHigh)
+            .background(if (on) scheme.primaryContainer else if (LocalGlass.current != null) Color.Transparent else scheme.surfaceContainerHigh)
             .clickable(enabled = enabled, role = if (selected != null) Role.RadioButton else Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,6 @@
 package com.karelisio.bulle.modules.deck.ui
 
+import androidx.compose.ui.graphics.Color
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -150,6 +151,7 @@ fun DeckSettingsScreen(onBack: () -> Unit, onOpenTab: (String) -> Unit) {
         ) {
             item {
                 ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = { Text(stringResource(R.string.deck_themed_icons)) },
                     supportingContent = { Text(stringResource(R.string.deck_themed_icons_desc)) },
                     trailingContent = {
@@ -157,6 +159,7 @@ fun DeckSettingsScreen(onBack: () -> Unit, onOpenTab: (String) -> Unit) {
                     },
                 )
                 ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = { Text(stringResource(R.string.deck_search_bar)) },
                     supportingContent = { Text(stringResource(R.string.deck_search_bar_desc)) },
                     trailingContent = {

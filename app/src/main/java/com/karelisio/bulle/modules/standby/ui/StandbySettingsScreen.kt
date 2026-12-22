@@ -279,6 +279,7 @@ fun StandbySettingsScreen(onBack: () -> Unit) {
             LazyColumn {
                 items(list.orEmpty(), key = { it.id }) { a ->
                     ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         headlineContent = { Text(a.name) },
                         supportingContent = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.standby_album_count, a.count, a.count)) },
                         modifier = Modifier.clickable {

@@ -139,7 +139,7 @@ fun GesturesSettingsScreen(onBack: () -> Unit) {
                     },
                     leadingContent = { Icon(gesture.icon(), contentDescription = null) },
                     modifier = Modifier.clickable { picker = Picker.ACTION; editing = gesture },
-                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 )
             }
             item {
