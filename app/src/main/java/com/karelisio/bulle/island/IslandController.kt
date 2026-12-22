@@ -68,14 +68,14 @@ data class WindowRequest(
     val offsetY: Int = 0,
 )
 
-/**
- * Gestionnaire d'état central de l'île : agrège les contenus des modules,
- * applique la file de priorité, le masquage automatique et les interactions.
- */
 /** Raison du masquage en cours, pour le diagnostic (null = visible). */
 private val _hiddenReason = MutableStateFlow<HiddenReason?>(null)
 val islandHiddenReason: StateFlow<HiddenReason?> = _hiddenReason
 
+/**
+ * Gestionnaire d'état central de l'île : agrège les contenus des modules,
+ * applique la file de priorité, le masquage automatique et les interactions.
+ */
 class IslandController(
     override val context: Context,
     private val scope: CoroutineScope,
@@ -268,9 +268,8 @@ class IslandController(
         executor.run(action)
     }
 
-    /** Exécute une action (gestes, règles automatiques, Deck). */
     /**
-     * Action lancée depuis le Deck ou un panneau. Celles qui ouvrent un autre écran (caméra QR,
+     * Exécute une action (gestes, règles automatiques, Deck, panneaux). Celles qui ouvrent un autre écran (caméra QR,
      * appli, réglages, enregistrement…) referment d'abord l'île pour ne pas rester devant ; une
      * capture d'écran attend la fin de la fermeture pour ne pas photographier le Deck.
      */

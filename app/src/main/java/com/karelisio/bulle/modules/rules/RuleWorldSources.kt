@@ -86,6 +86,10 @@ class RuleWorldSources(
         started = false
         cleanups.asReversed().forEach { runCatching { it() } }
         cleanups.clear()
+        // Rien de périmé au prochain démarrage (Wi-Fi perdu, lieu quitté entre-temps…).
+        lastFix = null
+        placeList = emptyList()
+        _world.value = RuleWorld()
     }
 
     private fun receiver(filter: IntentFilter, onIntent: (Intent) -> Unit): Intent? {

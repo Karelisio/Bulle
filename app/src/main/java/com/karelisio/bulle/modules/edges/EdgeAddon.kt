@@ -157,8 +157,14 @@ private class EdgeRuntime(private val env: AddonEnv) : AutoCloseable {
         val state = EdgeTouchState()
         private val widthPx = (140 * density).roundToInt()
         private val win = OverlayWindow(service, "Bulle — bord (retour)", extraFlags = LP.FLAG_NOT_TOUCHABLE)
+        private val main = Handler(Looper.getMainLooper())
+        private val hide = Runnable {
+            state.confirms = 0
+            win.hide()
+        }
 
         fun place(screenW: Int, screenH: Int) {
+            main.removeCallbacks(hide)
             val p = win.params
             val x = if (side == EdgeSide.LEFT) 0 else (screenW - widthPx).coerceAtLeast(0)
             if (p.x != x || p.y != 0 || p.width != widthPx || p.height != screenH.coerceAtLeast(1)) {
@@ -178,7 +184,16 @@ private class EdgeRuntime(private val env: AddonEnv) : AutoCloseable {
         fun localX(rawX: Float) = rawX - win.params.x
         fun localY(rawY: Float) = rawY - win.params.y
 
-        fun destroy() = win.destroy()
+        /** Geste terminé : la fenêtre est retirée une fois la goutte ou la jauge effacée. */
+        fun hideSoon() {
+            main.removeCallbacks(hide)
+            main.postDelayed(hide, HIDE_DELAY_MS)
+        }
+
+        fun destroy() {
+            main.removeCallbacks(hide)
+            win.destroy()
+        }
     }
 
     /** Fenêtre tactile d'une zone. */
@@ -194,6 +209,7 @@ private class EdgeRuntime(private val env: AddonEnv) : AutoCloseable {
 
         fun place(r: EdgeRect, z: EdgeZone, swipeInAllowed: Boolean, active: Boolean, colored: Boolean) {
             zone = z
+            if (!active) view.cancelTouch()
             this.active = active
             val p = win.params
             if (p.x != r.x || p.y != r.y || p.width != r.width || p.height != r.height) {
@@ -205,7 +221,10 @@ private class EdgeRuntime(private val env: AddonEnv) : AutoCloseable {
             view.configure(r, z, swipeIn = swipeInAllowed && z.swipeIn.type != ActionType.NONE, colored = colored)
         }
 
-        fun destroy() = win.destroy()
+        fun destroy() {
+            view.cancelTouch()
+            win.destroy()
+        }
 
         @SuppressLint("ViewConstructor")
         private inner class ZoneView(context: Context) : View(context) {
@@ -214,6 +233,7 @@ private class EdgeRuntime(private val env: AddonEnv) : AutoCloseable {
             private var lastX = 0f
             private var lastY = 0f
             private var downRawX = 0f
+            private var touched = false
             private val ticker = object : Runnable {
                 override fun run() {
                     if (!detector.active) return
@@ -260,6 +280,7 @@ private class EdgeRuntime(private val env: AddonEnv) : AutoCloseable {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         downRawX = event.rawX
+                        touched = true
                         fb.state.touching = true
                         fb.state.x = fb.localX(event.rawX)
                         fb.state.y = fb.localY(event.rawY)
@@ -288,9 +309,20 @@ private class EdgeRuntime(private val env: AddonEnv) : AutoCloseable {
             }
 
             private fun release(fb: FeedbackWindow) {
+                touched = false
                 main.removeCallbacks(ticker)
                 fb.state.touching = false
                 fb.state.stretch = 0f
+                fb.hideSoon()
+            }
+
+            /** Zone désactivée ou retirée doigt posé : le relâchement n'arrivera pas. */
+            fun cancelTouch() {
+                if (!touched) return
+                handle(detector.cancel())
+                feedback[slot.side]?.let(::release)
+                touched = false
+                main.removeCallbacks(ticker)
             }
 
             private fun handle(events: List<EdgeEvent>) {
@@ -347,6 +379,9 @@ private class EdgeRuntime(private val env: AddonEnv) : AutoCloseable {
     }
 
     companion object {
+        /** Le temps que la goutte se résorbe et que la jauge s'efface (700 ms). */
+        const val HIDE_DELAY_MS = 1_500L
+
         /** Couleurs de l'aperçu (une par zone), translucides. */
         val PREVIEW_COLORS = intArrayOf(0x996E9BFF.toInt(), 0x99FF8FB8.toInt(), 0x997FE7D7.toInt(), 0x99FFB36B.toInt())
     }

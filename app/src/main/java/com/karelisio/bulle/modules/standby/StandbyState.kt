@@ -1,5 +1,6 @@
 package com.karelisio.bulle.modules.standby
 
+import com.karelisio.bulle.island.IslandOcclusion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,8 +33,14 @@ object StandbyState {
     /** Dernier « pense à toi » d'Écho. */
     val echo: StateFlow<EchoThought?> = _echo.asStateFlow()
 
-    internal fun setActive(on: Boolean) {
-        _active.value = on
+    /** Écrans de Veille visibles (activité, économiseur) : l'un peut prendre le relais de l'autre. */
+    private val shown = mutableSetOf<String>()
+
+    /** [screen] affiche ou n'affiche plus Veille : masque l'île et met Bords, Volet et Halo en retrait. */
+    internal fun setShown(screen: String, on: Boolean) {
+        if (on) shown += screen else shown -= screen
+        _active.value = shown.isNotEmpty()
+        IslandOcclusion.set(screen, on)
     }
 
     internal fun setDreaming(on: Boolean) {

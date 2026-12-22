@@ -99,9 +99,6 @@ object IslandLayout {
         return GaugeRect(left, top, w, h)
     }
 
-    /** Rotation du contenu compact de l'île verticale : comme l'île du portrait, collée au bord de la caméra. */
-    fun compactRotation(cameraLeft: Boolean): Float = if (cameraLeft) -90f else 90f
-
     /** La seconde ligne compacte tient-elle dans une île de [heightPx] pixels ? */
     fun twoLineFits(heightPx: Int, density: Float, textScale: Float): Boolean =
         density > 0f && heightPx / density >= TwoLineMinHeightDp * textScale.coerceIn(0.85f, 1.25f)

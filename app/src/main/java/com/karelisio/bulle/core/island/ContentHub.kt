@@ -1,11 +1,9 @@
 package com.karelisio.bulle.core.island
 
-import android.os.SystemClock
 import com.karelisio.bulle.modules.focusmode.FocusLogic
 import com.karelisio.bulle.modules.focusmode.FocusMode
 import com.karelisio.bulle.modules.focusmode.FocusState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +17,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 
 /**
@@ -54,16 +51,7 @@ class ContentHub(
         .onEach { list -> val keys = list.mapTo(HashSet()) { it.key }; dismissed.update { it intersect keys } }
 
     private val alive = combine(raw, dismissed) { list, d -> list.filter { it.key !in d } }
-        .transformLatest { list ->
-            var alive = list
-            while (true) {
-                val now = SystemClock.elapsedRealtime()
-                alive = alive.filter { (it.expiresAt ?: Long.MAX_VALUE) > now }
-                emit(alive)
-                val next = alive.mapNotNull { it.expiresAt }.minOrNull() ?: break
-                delay((next - now).coerceAtLeast(1))
-            }
-        }
+        .withoutExpired()
 
     /** État du mode focus vu par l'île (indicateur, diagnostic). */
     private val focusState: StateFlow<FocusState> = focus.stateIn(env.scope, SharingStarted.Eagerly, FocusState.Off)

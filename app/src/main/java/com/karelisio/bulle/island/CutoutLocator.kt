@@ -135,10 +135,6 @@ object CutoutLocator {
         return IslandGeometry(centerX, top, width, height, info.width, d, tweak.openDirection, screenHeight = info.height)
     }
 
-    /**
-     * Île verticale épousant un trou de caméra latéral ([left], [top], [right], [bottom], pixels écran) :
-     * épaisseur = largeur du trou + marge, longueur = hauteur du trou + marge, centrée sur lui.
-     */
     /** Marge maximale réglable autour de la caméra en paysage (dp). */
     const val MAX_LANDSCAPE_MARGIN_DP = 24f
 
@@ -149,6 +145,10 @@ object CutoutLocator {
     fun portraitTopToLandscapeLeft(left: Int, top: Int, right: Int, bottom: Int, portraitWidth: Int): IntArray =
         intArrayOf(top, portraitWidth - right, bottom, portraitWidth - left)
 
+    /**
+     * Île verticale épousant un trou de caméra latéral ([left], [top], [right], [bottom], pixels écran) :
+     * épaisseur = largeur du trou + marge, longueur = hauteur du trou + marge, centrée sur lui.
+     */
     fun sideGeometry(
         left: Int,
         top: Int,

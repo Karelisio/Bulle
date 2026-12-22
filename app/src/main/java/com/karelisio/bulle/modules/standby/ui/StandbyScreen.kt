@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,17 +84,26 @@ import com.karelisio.bulle.modules.echo.EchoPink
 import com.karelisio.bulle.modules.focus.FocusModule
 import com.karelisio.bulle.modules.live.LiveModule
 import com.karelisio.bulle.modules.music.MusicContent
+import com.karelisio.bulle.core.settings.BulleSettings
+import com.karelisio.bulle.core.settings.SettingsRepository
+import com.karelisio.bulle.island.IslandAccessibilityService
 import com.karelisio.bulle.modules.standby.EchoThought
 import com.karelisio.bulle.modules.standby.StandbyClock
 import com.karelisio.bulle.modules.standby.StandbyLogic
 import com.karelisio.bulle.modules.standby.StandbyPage
 import com.karelisio.bulle.modules.standby.StandbySettings
+import com.karelisio.bulle.modules.standby.StandbyState
 import com.karelisio.bulle.modules.standby.StandbyWidget
 import com.karelisio.bulle.notifications.NotificationEvent
 import com.karelisio.bulle.notifications.NotificationRepository
 import com.karelisio.bulle.ui.components.rememberReduceMotion
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import java.util.Calendar
 import kotlin.math.roundToInt
 
 /** Ce que l'écran Veille affiche (fourni par l'activité ou l'économiseur d'écran). */
@@ -107,6 +117,29 @@ data class StandbyInputs(
     /** Île au repos à l'écran (pixels), point de départ de l'animation signature ; null = inconnue. */
     val islandRect: Rect? = null,
 )
+
+/**
+ * Entrées communes à l'activité et à l'économiseur d'écran : réglages, mode nuit, contenus de l'île
+ * et dernier « pense à toi » d'Écho. [lux] : luminosité ambiante (null = capteur absent ou non lu).
+ */
+@Composable
+fun rememberStandbyInputs(lux: StateFlow<Float?>? = null): StandbyInputs {
+    val context = LocalContext.current
+    val settings by remember { SettingsRepository.flow(context) }.collectAsState(BulleSettings())
+    val controller by IslandAccessibilityService.controller.collectAsState()
+    val contents by remember(controller) { controller?.contents ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    val echo by StandbyState.echo.collectAsState()
+    val now = rememberNow(seconds = false)
+    val s = settings.standby
+    // Seul le passage sous le seuil compte : pas de recomposition à chaque mesure du capteur.
+    val light by remember(s.darkLux, lux) {
+        (lux ?: flowOf(null)).map { v -> v?.let { if (it <= s.darkLux) 0f else Float.MAX_VALUE } }.distinctUntilChanged()
+    }.collectAsState(null)
+    val c = Calendar.getInstance().apply { timeInMillis = now }
+    val minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+    val night = StandbyLogic.isNight(s.nightMode, minute, s.nightStart, s.nightEnd, light, s.darkLux)
+    return StandbyInputs(s, night, contents, controller, echo)
+}
 
 /** Carte discrète d'une notification. */
 private data class NotifCard(val id: Long, val app: String, val title: String?, val text: String?, val icon: ImageBitmap?)

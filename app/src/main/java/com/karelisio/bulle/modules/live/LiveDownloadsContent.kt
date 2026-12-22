@@ -1,14 +1,9 @@
 package com.karelisio.bulle.modules.live
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -65,6 +60,8 @@ import com.karelisio.bulle.modules.live.ui.ProgressRing
 import com.karelisio.bulle.modules.live.ui.RollingText
 import com.karelisio.bulle.notifications.NotificationIntents
 import com.karelisio.bulle.ui.components.rememberReduceMotion
+import com.karelisio.bulle.ui.components.rememberSlowPhase
+import com.karelisio.bulle.ui.components.wave
 
 /**
  * Tous les téléchargements en cours, réunis dans un seul contenu de clé fixe
@@ -304,19 +301,13 @@ data class LiveDownloadsContent(
  */
 @Composable
 internal fun DownloadGlyph(color: Color, size: Dp) {
-    val reduceMotion = rememberReduceMotion()
-    val bob = if (!reduceMotion) {
-        val t = rememberInfiniteTransition(label = "download")
-        t.animateFloat(-1f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "bob")
-    } else {
-        null
-    }
+    val bob = rememberSlowPhase(1800, still = 0.25f)
     Icon(
         Icons.Rounded.Download,
         contentDescription = null,
         tint = color,
         modifier = Modifier
             .size(size)
-            .graphicsLayer { translationY = (bob?.value ?: 0f) * size.toPx() * 0.08f },
+            .graphicsLayer { translationY = (wave(bob.floatValue) * 2f - 1f) * size.toPx() * 0.08f },
     )
 }

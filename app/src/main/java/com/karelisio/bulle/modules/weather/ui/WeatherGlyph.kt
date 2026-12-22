@@ -1,17 +1,8 @@
 package com.karelisio.bulle.modules.weather.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -26,7 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.karelisio.bulle.modules.weather.WeatherKind
-import com.karelisio.bulle.ui.components.rememberReduceMotion
+import com.karelisio.bulle.ui.components.rememberSlowPhase
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -41,24 +32,15 @@ private val Bolt = Color(0xFFFFE066)
 
 /**
  * Icône météo dessinée en Compose, animée doucement (rayons qui tournent, gouttes qui tombent,
- * nuage qui dérive). La phase n'est lue qu'au dessin ; figée si « réduire les animations ».
+ * nuage qui dérive). La phase n'est lue qu'au dessin ; cadence réduite, figée en économie d'énergie
+ * ou si « réduire les animations ».
  */
 @Composable
 fun WeatherGlyph(kind: WeatherKind, isDay: Boolean, modifier: Modifier = Modifier, size: Dp = 24.dp, description: String? = null) {
-    val reduceMotion = rememberReduceMotion()
-    val phase: State<Float> = if (reduceMotion) {
-        remember { mutableFloatStateOf(0.35f) }
-    } else {
-        rememberInfiniteTransition(label = "weather").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(periodOf(kind), easing = LinearEasing), RepeatMode.Restart),
-            label = "phase",
-        )
-    }
+    val phase = rememberSlowPhase(periodOf(kind), still = 0.35f)
     val semantics = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
     Canvas(modifier.size(size).then(semantics)) {
-        val p = phase.value
+        val p = phase.floatValue
         val u = this.size.minDimension
         when (kind) {
             WeatherKind.CLEAR -> if (isDay) sun(Offset(u / 2, u / 2), u * 0.22f, p) else moon(Offset(u / 2, u / 2), u * 0.3f)

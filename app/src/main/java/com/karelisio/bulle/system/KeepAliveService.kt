@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import com.karelisio.bulle.R
+import com.karelisio.bulle.island.IslandLog
 import com.karelisio.bulle.ui.MainActivity
 
 /**
@@ -49,10 +50,17 @@ class KeepAliveService : Service() {
             } else {
                 startForeground(ID, notification)
             }
+            running = true
         } catch (e: Exception) {
             Log.w(TAG, "startForeground refusé", e)
+            IslandLog.log("Service de maintien refusé par le système (${e.javaClass.simpleName})")
             stopSelf()
         }
+    }
+
+    override fun onDestroy() {
+        running = false
+        super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
@@ -64,7 +72,12 @@ class KeepAliveService : Service() {
         private const val CHANNEL = "keepalive"
         private const val ID = 1
 
+        /** Déjà au premier plan : inutile d'engager une nouvelle promesse startForeground (plantage si refusée). */
+        @Volatile
+        private var running = false
+
         fun start(context: Context) {
+            if (running) return
             try {
                 context.startForegroundService(Intent(context, KeepAliveService::class.java))
             } catch (e: Exception) {

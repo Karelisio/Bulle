@@ -3,8 +3,8 @@ package com.karelisio.bulle.modules.music.ui
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -25,7 +25,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -42,8 +41,9 @@ import androidx.compose.ui.unit.dp
 import com.karelisio.bulle.modules.music.visualizer.SpectrumMath
 import com.karelisio.bulle.modules.music.visualizer.approach
 import com.karelisio.bulle.modules.music.visualizer.rememberRealSpectrum
-import com.karelisio.bulle.ui.components.rememberReduceMotion
-import kotlinx.coroutines.isActive
+import com.karelisio.bulle.ui.components.rememberCalm
+import com.karelisio.bulle.ui.components.slowFrames
+import kotlin.math.PI
 import kotlin.math.sin
 
 /** Pochette (ou note de musique) à la taille du conteneur. */
@@ -71,20 +71,23 @@ internal fun ArtworkImage(image: ImageBitmap?, accent: Color, modifier: Modifier
  */
 @Composable
 internal fun CompactArtwork(image: ImageBitmap?, playing: Boolean, accent: Color) {
-    val reduceMotion = rememberReduceMotion()
-    val breath = remember { Animatable(1f) }
+    val calm = rememberCalm()
+    val breath = remember { mutableFloatStateOf(1f) }
     val dim = remember { Animatable(if (playing) 1f else 0.7f) }
-    LaunchedEffect(playing, reduceMotion) {
+    LaunchedEffect(playing) {
         dim.animateTo(if (playing) 1f else 0.7f, tween(380))
     }
-    LaunchedEffect(playing, reduceMotion) {
-        if (playing && !reduceMotion) {
-            while (isActive) {
-                breath.animateTo(1.08f, tween(820, easing = FastOutSlowInEasing))
-                breath.animateTo(0.96f, tween(980, easing = FastOutSlowInEasing))
+    LaunchedEffect(playing, calm) {
+        if (playing && !calm) {
+            var t = 0f
+            slowFrames { dt ->
+                t = (t + dt / BREATH_S) % 1f
+                breath.floatValue = 1f + 0.06f * sin(2 * PI.toFloat() * t)
             }
         } else {
-            breath.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+            animate(breath.floatValue, 1f, animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) { v, _ ->
+                breath.floatValue = v
+            }
         }
     }
     ArtworkImage(
@@ -95,8 +98,8 @@ internal fun CompactArtwork(image: ImageBitmap?, playing: Boolean, accent: Color
             .heightIn(max = 26.dp)
             .aspectRatio(1f, matchHeightConstraintsFirst = true)
             .graphicsLayer {
-                scaleX = breath.value
-                scaleY = breath.value
+                scaleX = breath.floatValue
+                scaleY = breath.floatValue
                 alpha = dim.value
                 shape = RoundedCornerShape(30)
                 clip = true
@@ -107,17 +110,10 @@ internal fun CompactArtwork(image: ImageBitmap?, playing: Boolean, accent: Color
 /** Pochette ronde de la bulle secondaire, qui tourne lentement comme un vinyle pendant la lecture. */
 @Composable
 internal fun MinimalArtwork(image: ImageBitmap?, playing: Boolean, accent: Color) {
-    val reduceMotion = rememberReduceMotion()
+    val calm = rememberCalm()
     val angle = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing, reduceMotion) {
-        if (!playing || reduceMotion) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        while (isActive) {
-            withFrameNanos { now ->
-                angle.floatValue = (angle.floatValue + (now - last) / 1e9f * 30f) % 360f // un tour en 12 s
-                last = now
-            }
-        }
+    LaunchedEffect(playing, calm) {
+        if (playing && !calm) slowFrames { dt -> angle.floatValue = (angle.floatValue + dt * 30f) % 360f } // un tour en 12 s
     }
     ArtworkImage(
         image,
@@ -133,6 +129,9 @@ internal fun MinimalArtwork(image: ImageBitmap?, playing: Boolean, accent: Color
             },
     )
 }
+
+/** Durée d'une respiration de la pochette (secondes). */
+private const val BREATH_S = 1.8f
 
 /** Hauteurs de repos des barres (égaliseur figé en pause). */
 private val RestHeights = floatArrayOf(0.38f, 0.66f, 0.5f, 0.3f)
@@ -160,15 +159,15 @@ internal fun barHeight(i: Int, t: Float, level: Float): Float {
  */
 @Composable
 internal fun CompactEqualizer(playing: Boolean, accent: Color, modifier: Modifier = Modifier, realSpectrum: Boolean = false) {
-    val reduceMotion = rememberReduceMotion()
+    val calm = rememberCalm()
     val color by animateColorAsState(accent, tween(600), label = "eqColor")
     val time = remember { mutableFloatStateOf(0f) }
-    val level = remember { Animatable(if (playing && !reduceMotion) 1f else 0f) }
-    LaunchedEffect(playing, reduceMotion) {
-        level.animateTo(if (playing && !reduceMotion) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow))
+    val level = remember { Animatable(if (playing && !calm) 1f else 0f) }
+    LaunchedEffect(playing, calm) {
+        level.animateTo(if (playing && !calm) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow))
     }
     // Vrai son : inscrit auprès du visualiseur tant que l'égaliseur est affiché.
-    val spectrum = rememberRealSpectrum(realSpectrum && !reduceMotion, playing)
+    val spectrum = rememberRealSpectrum(realSpectrum && !calm, playing)
     val real = remember { FloatArray(RestHeights.size) }
     val target = remember { FloatArray(RestHeights.size) }
     val realMix = remember { Animatable(0f) }
@@ -176,18 +175,13 @@ internal fun CompactEqualizer(playing: Boolean, accent: Color, modifier: Modifie
     LaunchedEffect(hasReal) {
         realMix.animateTo(if (hasReal) 1f else 0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow))
     }
-    LaunchedEffect(playing, reduceMotion, spectrum) {
-        if (!playing || reduceMotion) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        while (isActive) {
-            withFrameNanos { now ->
-                val dt = (now - last) / 1e9f
-                time.floatValue += dt
-                last = now
-                spectrum?.value?.let { bands ->
-                    SpectrumMath.regroupInto(bands, target)
-                    for (i in real.indices) real[i] = approach(real[i], target[i], dt, rate = 22f)
-                }
+    LaunchedEffect(playing, calm, spectrum) {
+        if (!playing || calm) return@LaunchedEffect
+        slowFrames { dt ->
+            time.floatValue += dt
+            spectrum?.value?.let { bands ->
+                SpectrumMath.regroupInto(bands, target)
+                for (i in real.indices) real[i] = approach(real[i], target[i], dt, rate = 22f)
             }
         }
     }

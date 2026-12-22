@@ -6,7 +6,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -49,6 +48,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.karelisio.bulle.modules.live.LiveProgress
 import com.karelisio.bulle.ui.components.rememberReduceMotion
+import com.karelisio.bulle.ui.components.rememberSlowPhase
+import com.karelisio.bulle.ui.components.wave
 import kotlinx.coroutines.delay
 
 /**
@@ -123,20 +124,14 @@ fun ProgressRing(
     LaunchedEffect(progress.fraction, reduceMotion) {
         sweep.animateTo(progress.fraction, if (reduceMotion) snap() else spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow))
     }
-    val spinning = progress.indeterminate && !reduceMotion
-    val rotation = if (spinning) {
-        val t = rememberInfiniteTransition(label = "ring")
-        t.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "rot")
-    } else {
-        null
-    }
+    val rotation = rememberSlowPhase(1100, enabled = progress.indeterminate)
     Canvas(modifier.size(size)) {
         val w = stroke.toPx()
         val inset = w / 2
         val arcSize = Size(this.size.width - w, this.size.height - w)
         drawArc(color.copy(alpha = 0.25f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
         if (progress.indeterminate) {
-            val start = (rotation?.value ?: 0f) - 90f
+            val start = rotation.floatValue * 360f - 90f
             drawArc(color, start, 100f, false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
         } else {
             drawArc(color, -90f, 360f * sweep.value, false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
@@ -212,15 +207,9 @@ fun LiveProgressBar(progress: LiveProgress, color: Color, modifier: Modifier = M
 /** Petit point qui « respire » : signale une activité en cours sans chiffre. */
 @Composable
 fun PulseDot(color: Color, modifier: Modifier = Modifier) {
-    val reduceMotion = rememberReduceMotion()
-    val pulse = if (!reduceMotion) {
-        val t = rememberInfiniteTransition(label = "pulse")
-        t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "p")
-    } else {
-        null
-    }
+    val pulse = rememberSlowPhase(2800, still = 0.25f)
     Canvas(modifier.size(14.dp)) {
-        val p = pulse?.value ?: 0.5f
+        val p = wave(pulse.floatValue)
         drawCircle(color.copy(alpha = 0.25f * (1f - p) + 0.08f), radius = size.minDimension / 2 * (0.6f + 0.4f * p))
         drawCircle(color, radius = size.minDimension / 2 * 0.42f)
     }

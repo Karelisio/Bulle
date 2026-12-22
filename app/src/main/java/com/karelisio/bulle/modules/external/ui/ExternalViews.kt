@@ -1,13 +1,8 @@
 package com.karelisio.bulle.modules.external.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -78,7 +73,10 @@ import com.karelisio.bulle.modules.live.ui.PulseDot
 import com.karelisio.bulle.modules.live.ui.RollingText
 import com.karelisio.bulle.modules.live.ui.rememberWallClock
 import com.karelisio.bulle.ui.components.cascade
+import com.karelisio.bulle.ui.components.rememberCalm
 import com.karelisio.bulle.ui.components.rememberReduceMotion
+import com.karelisio.bulle.ui.components.rememberSlowPhase
+import com.karelisio.bulle.ui.components.wave
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -117,18 +115,12 @@ internal fun ExternalIcon(spec: ExternalSpec, size: Dp, accent: Color, modifier:
 @Composable
 internal fun StatusDot(status: ExternalStatus?, size: Dp, modifier: Modifier = Modifier) {
     val color = ExternalContent.statusColor(status)
-    val reduce = rememberReduceMotion()
-    val pulse = if (!reduce && status != null && status != ExternalStatus.OK) {
-        val t = rememberInfiniteTransition(label = "status")
-        val period = if (status == ExternalStatus.DOWN) 900 else 1600
-        t.animateFloat(0f, 1f, infiniteRepeatable(tween(period)), label = "p")
-    } else {
-        null
-    }
+    val pulsing = status != null && status != ExternalStatus.OK && !rememberCalm()
+    val pulse = rememberSlowPhase(if (status == ExternalStatus.DOWN) 900 else 1600, enabled = pulsing)
     Canvas(modifier.size(size)) {
         val r = this.size.minDimension / 2
-        val p = pulse?.value ?: 0f
-        if (pulse != null) drawCircle(color.copy(alpha = 0.45f * (1f - p)), radius = r * (0.5f + 0.5f * p))
+        val p = pulse.floatValue
+        if (pulsing) drawCircle(color.copy(alpha = 0.45f * (1f - p)), radius = r * (0.5f + 0.5f * p))
         drawCircle(color.copy(alpha = 0.22f), radius = r * 0.62f)
         drawCircle(color, radius = r * 0.42f)
     }
@@ -137,17 +129,11 @@ internal fun StatusDot(status: ExternalStatus?, size: Dp, modifier: Modifier = M
 /** Petit cercle qui respire lentement (modèle `breathing`, vue compacte). Figé si les animations sont coupées. */
 @Composable
 internal fun BreathingOrb(size: Dp, accent: Color, modifier: Modifier = Modifier) {
-    val reduce = rememberReduceMotion()
-    val breath = if (!reduce) {
-        val t = rememberInfiniteTransition(label = "orb")
-        t.animateFloat(0.55f, 1f, infiniteRepeatable(tween(4000), RepeatMode.Reverse), label = "s")
-    } else {
-        null
-    }
+    val breath = rememberSlowPhase(8000, still = 0.25f)
     val brush = remember(accent) { Brush.radialGradient(listOf(accent, accent.copy(alpha = 0.35f))) }
     Canvas(modifier.size(size)) {
         val r = this.size.minDimension / 2
-        val s = breath?.value ?: 0.8f
+        val s = 0.55f + 0.45f * wave(breath.floatValue)
         drawCircle(accent.copy(alpha = 0.18f), radius = r)
         drawCircle(brush, radius = r * s)
     }

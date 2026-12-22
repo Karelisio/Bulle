@@ -1,10 +1,12 @@
 package com.karelisio.bulle.core.a11y
 
 import android.content.Context
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
@@ -12,11 +14,14 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.karelisio.bulle.modules.alerts.broadcasts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +64,24 @@ object SystemAccessibility {
                 SharingStarted.WhileSubscribed(5_000),
                 reduceMotion(app),
             ).also { reduceMotionShared = app to it }
+        }
+    }
+
+    private var powerSaveShared: Pair<Context, StateFlow<Boolean>>? = null
+
+    /** Économie d'énergie du système, partagée par tout le processus comme [reduceMotionState]. */
+    fun powerSaveState(context: Context): StateFlow<Boolean> {
+        val app = context.applicationContext
+        return synchronized(this) {
+            powerSaveShared?.takeIf { it.first === app }?.second ?: run {
+                val pm = app.getSystemService(PowerManager::class.java)
+                fun read() = pm?.isPowerSaveMode == true
+                broadcasts(app, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+                    .map { read() }
+                    .onStart { emit(read()) }
+                    .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), SharingStarted.WhileSubscribed(5_000), read())
+                    .also { powerSaveShared = app to it }
+            }
         }
     }
 
