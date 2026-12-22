@@ -4,6 +4,7 @@
 **Nouveau style : Liquid Glass**
 - Réglages → Style → Interface : « Material » (par défaut, inchangé) ou « Liquid Glass », avec l'intensité des reflets.
 - Volet : tuiles, luminosité, média et notifications en verre. Les bords déforment et renvoient les couleurs de l'écran affiché derrière ; la tuile touchée s'illumine.
+- Fond du Volet : l'écran flouté apparaît derrière, même quand le système n'offre pas le flou des fenêtres (MagicOS). Son opacité suit le réglage du Volet et se renforce sur un écran très clair, pour garder le texte lisible.
 - Île : bulle en verre sombre ; ouverte, elle reflète l'écran.
 - Écrans de Bulle : cartes et barre de navigation en verre sur un fond coloré aux couleurs du thème.
 - Les reflets suivent l'inclinaison du téléphone.

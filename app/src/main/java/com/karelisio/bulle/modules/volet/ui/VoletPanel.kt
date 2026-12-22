@@ -49,17 +49,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.karelisio.bulle.island.CutoutLocator
 import com.karelisio.bulle.modules.volet.VoletController
 import com.karelisio.bulle.modules.volet.VoletHost
@@ -69,6 +74,7 @@ import com.karelisio.bulle.modules.volet.qs.QuickSettingsSection
 import com.karelisio.bulle.ui.theme.BulleTheme
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Le volet : voile flouté, en-tête, réglages rapides, média et notifications.
@@ -106,6 +112,7 @@ internal fun VoletPanelContent(
         }
         // Sans flou, le voile est plus opaque pour rester lisible.
         val scrimAlpha = if (blur) s.scrimOpacity else max(s.scrimOpacity, 0.88f)
+        val glass = LocalGlass.current
         val connection = remember(host) { VoletScrollConnection(host) }
         val reduce = rememberReduceMotion()
 
@@ -115,7 +122,20 @@ internal fun VoletPanelContent(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = min(host.expansion, 1f) }
-                    .background(scheme.surfaceContainerLowest.copy(alpha = scrimAlpha))
+                    .drawBehind {
+                        // Liquid Glass sans flou système (MagicOS) : la capture floutée remplace le voile presque opaque.
+                        val veil = if (blur) null else glass?.backdrop?.veil
+                        val shown = if (veil == null) 0f else glass?.reveal ?: 0f
+                        if (veil != null) {
+                            drawImage(
+                                veil.image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                                alpha = shown, filterQuality = FilterQuality.Medium,
+                            )
+                        }
+                        val tone = scheme.surfaceContainerLowest
+                        val over = veil?.scrim(s.scrimOpacity, darkTheme = tone.luminance() < 0.5f) ?: scrimAlpha
+                        drawRect(tone, alpha = lerp(scrimAlpha, over, shown))
+                    }
                     .pointerInput(Unit) { detectTapGestures { host.close() } },
             )
             BoxWithConstraints(Modifier.fillMaxSize()) {

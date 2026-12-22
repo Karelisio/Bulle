@@ -43,6 +43,7 @@ import com.karelisio.bulle.modules.volet.notifications.NotifCard
 import com.karelisio.bulle.modules.volet.notifications.NotifDims
 import com.karelisio.bulle.modules.volet.notifications.sampleNotifItem
 import com.karelisio.bulle.modules.volet.qs.QuickSettingsSection
+import com.karelisio.bulle.modules.volet.ui.VoletPanelContent
 import com.karelisio.bulle.testing.ComposeDispatcherReset
 import com.karelisio.bulle.ui.settings.StyleScreen
 import com.karelisio.bulle.ui.theme.BulleTheme
@@ -133,13 +134,13 @@ class GlassRenderTest {
     }
 
     /** Faux écran : moitié gauche rouge, moitié droite verte. */
-    private fun backdrop(w: Int, h: Int): GlassBackdrop {
+    private fun backdrop(w: Int, h: Int, left: Int = 0xFFD32F2F.toInt(), right: Int = 0xFF2E7D32.toInt()): GlassBackdrop {
         val b = Bitmap.createBitmap(w / 4, h / 4, Bitmap.Config.ARGB_8888)
         Canvas(b).apply {
-            drawColor(0xFFD32F2F.toInt())
-            drawRect(b.width / 2f, 0f, b.width.toFloat(), b.height.toFloat(), Paint().apply { color = 0xFF2E7D32.toInt() })
+            drawColor(left)
+            drawRect(b.width / 2f, 0f, b.width.toFloat(), b.height.toFloat(), Paint().apply { color = right })
         }
-        return GlassBackdrop(b, w, h)
+        return GlassBackdrop(b, w, h, GlassCapture.veil(b))
     }
 
     @Test
@@ -180,6 +181,36 @@ class GlassRenderTest {
         Snapshot.sendApplyNotifications()
         idle()
         shot(activity, "volet_replie")
+    }
+
+    /** Sans flou système (MagicOS), le fond du Volet montre l'écran au lieu d'un voile presque noir. */
+    @Test
+    fun voletBackgroundShowsTheScreen() {
+        val activity = activity()
+        val host = TestHost(activity)
+        val state = GlassState(0.7f)
+        activity.setContent {
+            BulleTheme(dark = true, dynamic = false) {
+                CompositionLocalProvider(LocalGlass provides state) { VoletPanelContent(host, backProgress = { 0f }) }
+            }
+        }
+        idle()
+        val w = activity.window.decorView.width
+        val h = activity.window.decorView.height
+        state.set(backdrop(w, h))
+        Snapshot.sendApplyNotifications()
+        idle()
+        val image = shot(activity, "volet_fond")
+        val l = image.getPixel(6, h - 60)
+        val r = image.getPixel(w - 6, h - 60)
+        assertTrue("gauche=${Integer.toHexString(l)}", (l shr 16 and 0xFF) > 70 && (l shr 16 and 0xFF) > (l shr 8 and 0xFF) + 40)
+        assertTrue("droite=${Integer.toHexString(r)}", (r shr 8 and 0xFF) > 40 && (r shr 8 and 0xFF) > (r shr 16 and 0xFF) + 20)
+        // Pire cas pour la lecture : écran blanc, le voile se renforce sans redevenir noir.
+        state.set(backdrop(w, h, -1, -1))
+        Snapshot.sendApplyNotifications()
+        idle()
+        val white = shot(activity, "volet_fond_blanc").getPixel(6, h - 60) and 0xFF
+        assertTrue("blanc=$white", white in 50..100)
     }
 
     @Test

@@ -22,6 +22,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.scale
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -36,8 +38,20 @@ import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** Image réfléchie par le verre : réduite et adoucie, étirée sur l'écran ([screenWidth] × [screenHeight]). */
-class GlassBackdrop(val bitmap: Bitmap, screenWidth: Int, screenHeight: Int) {
+/** Écran très flou, étiré derrière une fenêtre. [brightness] : clarté moyenne (0 – 1). */
+class GlassVeil(val image: ImageBitmap, val brightness: Float) {
+    /** Opacité du voile posé dessus : renforcée si la clarté de l'écran s'oppose au thème, pour garder le texte lisible. */
+    fun scrim(opacity: Float, darkTheme: Boolean): Float {
+        val clash = if (darkTheme) brightness else 1f - brightness
+        return opacity + (0.7f - opacity).coerceAtLeast(0f) * clash
+    }
+}
+
+/**
+ * Image réfléchie par le verre : réduite et adoucie, étirée sur l'écran ([screenWidth] × [screenHeight]).
+ * [veil] : version très floue, pour le fond d'une fenêtre plein écran.
+ */
+class GlassBackdrop(val bitmap: Bitmap, screenWidth: Int, screenHeight: Int, val veil: GlassVeil? = null) {
     val scaleX = bitmap.width / screenWidth.toFloat()
     val scaleY = bitmap.height / screenHeight.toFloat()
     val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
@@ -163,13 +177,22 @@ object GlassCapture {
                     small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
                     if (pixels.all { it and 0xFFFFFF == 0 }) return@use null
                     repeat(2) { boxBlur(pixels, small.width, small.height, 3) }
-                    GlassBackdrop(
-                        Bitmap.createBitmap(pixels, small.width, small.height, Bitmap.Config.ARGB_8888),
-                        full.width, full.height,
-                    )
+                    val image = Bitmap.createBitmap(pixels, small.width, small.height, Bitmap.Config.ARGB_8888)
+                    GlassBackdrop(image, full.width, full.height, veil(image))
                 }
             }.getOrNull()
         }
+    }
+
+    /** Fond très flou : encore réduit au quart, il ne coûte presque rien et s'étire sans pixels visibles. */
+    internal fun veil(image: Bitmap): GlassVeil {
+        val half = image.scale((image.width / 2).coerceAtLeast(1), (image.height / 2).coerceAtLeast(1))
+        val tiny = half.scale((image.width / 4).coerceAtLeast(1), (image.height / 4).coerceAtLeast(1))
+        val px = IntArray(tiny.width * tiny.height)
+        tiny.getPixels(px, 0, tiny.width, 0, 0, tiny.width, tiny.height)
+        repeat(2) { boxBlur(px, tiny.width, tiny.height, 3) }
+        val luma = px.sumOf { (it shr 16 and 0xFF) * 0.299 + (it shr 8 and 0xFF) * 0.587 + (it and 0xFF) * 0.114 } / (px.size * 255.0)
+        return GlassVeil(Bitmap.createBitmap(px, tiny.width, tiny.height, Bitmap.Config.ARGB_8888).asImageBitmap(), luma.toFloat())
     }
 
     private suspend fun request(service: AccessibilityService): AccessibilityService.ScreenshotResult? =
