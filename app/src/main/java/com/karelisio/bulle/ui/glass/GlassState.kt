@@ -38,7 +38,7 @@ import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** Écran très flou, étiré derrière une fenêtre. [brightness] : clarté moyenne (0 – 1). */
+/** Écran très flou, étiré derrière une fenêtre. [brightness] : clarté (0 – 1), entre la moyenne et les zones claires. */
 class GlassVeil(val image: ImageBitmap, val brightness: Float) {
     /** Opacité du voile posé dessus : renforcée si la clarté de l'écran s'oppose au thème, pour garder le texte lisible. */
     fun scrim(opacity: Float, darkTheme: Boolean): Float {
@@ -64,6 +64,8 @@ class GlassBackdrop(val bitmap: Bitmap, screenWidth: Int, screenHeight: Int, val
 class GlassState(
     /** Intensité des reflets (0 – 1). */
     val strength: Float,
+    /** Opacité du voile derrière le Volet (0 – 1). */
+    val veil: Float = LookSettings().veil,
 ) {
     var backdrop by mutableStateOf<GlassBackdrop?>(null)
         private set
@@ -111,7 +113,7 @@ val LocalGlass = compositionLocalOf<GlassState?> { null }
 internal val LocalInsideGlass = compositionLocalOf { false }
 
 fun LookSettings.glassState(): GlassState? =
-    if (look == AppLook.GLASS) GlassState(reflections.coerceIn(0f, 1f)) else null
+    if (look == AppLook.GLASS) GlassState(reflections.coerceIn(0f, 1f), veil.coerceIn(0f, 1f)) else null
 
 /** Lumière du verre selon la gravité (logique pure, testée). */
 object GlassLight {
@@ -191,8 +193,9 @@ object GlassCapture {
         val px = IntArray(tiny.width * tiny.height)
         tiny.getPixels(px, 0, tiny.width, 0, 0, tiny.width, tiny.height)
         repeat(2) { boxBlur(px, tiny.width, tiny.height, 3) }
-        val luma = px.sumOf { (it shr 16 and 0xFF) * 0.299 + (it shr 8 and 0xFF) * 0.587 + (it and 0xFF) * 0.114 } / (px.size * 255.0)
-        return GlassVeil(Bitmap.createBitmap(px, tiny.width, tiny.height, Bitmap.Config.ARGB_8888).asImageBitmap(), luma.toFloat())
+        val luma = px.map { ((it shr 16 and 0xFF) * 0.299f + (it shr 8 and 0xFF) * 0.587f + (it and 0xFF) * 0.114f) / 255f }.sorted()
+        val brightness = (luma.average().toFloat() + luma[luma.size * 9 / 10]) / 2
+        return GlassVeil(Bitmap.createBitmap(px, tiny.width, tiny.height, Bitmap.Config.ARGB_8888).asImageBitmap(), brightness)
     }
 
     private suspend fun request(service: AccessibilityService): AccessibilityService.ScreenshotResult? =

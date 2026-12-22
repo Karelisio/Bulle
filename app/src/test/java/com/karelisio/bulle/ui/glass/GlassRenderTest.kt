@@ -51,6 +51,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -86,7 +87,8 @@ class GlassRenderTest {
     private class TestHost(override val context: Context) : VoletHost {
         override var expansion by mutableFloatStateOf(2f)
         override val zone = VoletZone.QUICK_SETTINGS
-        override val settings = VoletSettings(enabled = true)
+        // Voile Material presque opaque : il ne doit pas assombrir le verre.
+        override val settings = VoletSettings(enabled = true, scrimOpacity = 0.95f)
         override val locked = false
         override val focusKey: String? = null
         override var editingTiles = false
@@ -187,6 +189,7 @@ class GlassRenderTest {
     @Test
     fun voletBackgroundShowsTheScreen() {
         val activity = activity()
+        activity.actionBar?.hide()
         val host = TestHost(activity)
         val state = GlassState(0.7f)
         activity.setContent {
@@ -203,14 +206,25 @@ class GlassRenderTest {
         val image = shot(activity, "volet_fond")
         val l = image.getPixel(6, h - 60)
         val r = image.getPixel(w - 6, h - 60)
-        assertTrue("gauche=${Integer.toHexString(l)}", (l shr 16 and 0xFF) > 70 && (l shr 16 and 0xFF) > (l shr 8 and 0xFF) + 40)
-        assertTrue("droite=${Integer.toHexString(r)}", (r shr 8 and 0xFF) > 40 && (r shr 8 and 0xFF) > (r shr 16 and 0xFF) + 20)
+        assertTrue("gauche=${Integer.toHexString(l)}", (l shr 16 and 0xFF) > 110 && (l shr 16 and 0xFF) > (l shr 8 and 0xFF) + 40)
+        assertTrue("droite=${Integer.toHexString(r)}", (r shr 8 and 0xFF) > 60 && (r shr 8 and 0xFF) > (r shr 16 and 0xFF) + 20)
         // Pire cas pour la lecture : écran blanc, le voile se renforce sans redevenir noir.
         state.set(backdrop(w, h, -1, -1))
         Snapshot.sendApplyNotifications()
         idle()
         val white = shot(activity, "volet_fond_blanc").getPixel(6, h - 60) and 0xFF
         assertTrue("blanc=$white", white in 50..100)
+    }
+
+    @Test
+    fun veilThickensOnlyWhenTheScreenFightsTheTheme() {
+        fun veil(color: Int) = GlassCapture.veil(Bitmap.createBitmap(IntArray(64 * 128) { color }, 64, 128, Bitmap.Config.ARGB_8888))
+        val black = veil(0xFF000000.toInt())
+        val white = veil(-1)
+        assertEquals(0.25f, black.scrim(0.25f, darkTheme = true), 0.01f)
+        assertEquals(0.7f, white.scrim(0.25f, darkTheme = true), 0.01f)
+        assertEquals(0.25f, white.scrim(0.25f, darkTheme = false), 0.01f)
+        assertEquals(0.9f, white.scrim(0.9f, darkTheme = true), 0.01f)
     }
 
     @Test

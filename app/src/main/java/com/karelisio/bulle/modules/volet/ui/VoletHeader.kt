@@ -19,13 +19,16 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Battery0Bar
 import androidx.compose.material.icons.rounded.Battery2Bar
@@ -38,6 +41,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +68,8 @@ import com.karelisio.bulle.modules.volet.VoletHost
 import com.karelisio.bulle.modules.volet.background.BackgroundAppsChip
 import com.karelisio.bulle.modules.volet.background.BackgroundAppsPanel
 import com.karelisio.bulle.modules.volet.background.rememberBackgroundApps
+import com.karelisio.bulle.ui.glass.LocalGlass
+import com.karelisio.bulle.ui.glass.glassBackground
 import kotlinx.coroutines.delay
 import java.util.Date
 
@@ -145,12 +152,10 @@ fun VoletHeader(host: VoletHost, compact: Boolean = false) {
                 )
             }
             BackgroundAppsChip(bgApps.size, bgOpen, toggleBg, Modifier.padding(end = 4.dp), dot = fresh)
-            FilledTonalIconButton(onClick = { host.editingTiles = !host.editingTiles }) {
-                Icon(if (host.editingTiles) Icons.Rounded.Check else Icons.Rounded.Edit, contentDescription = stringResource(R.string.volet_edit_tiles))
+            HeaderButton(if (host.editingTiles) Icons.Rounded.Check else Icons.Rounded.Edit, stringResource(R.string.volet_edit_tiles)) {
+                host.editingTiles = !host.editingTiles
             }
-            FilledTonalIconButton(onClick = { host.startActivity(Intent(Settings.ACTION_SETTINGS)) }) {
-                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.volet_open_settings))
-            }
+            HeaderButton(Icons.Rounded.Settings, stringResource(R.string.volet_open_settings)) { host.startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
         // Date et batterie : toute la largeur, une seule ligne.
         DateBatteryRow(host, now, battery, MaterialTheme.typography.titleSmall, iconSize = 22)
@@ -219,16 +224,27 @@ private fun CompactHeader(
             DateBatteryRow(host, now, battery, MaterialTheme.typography.bodyMedium, iconSize = 18, modifier = Modifier.weight(1f, fill = false))
         }
         BackgroundAppsChip(bgCount, bgOpen, onBg, Modifier.padding(end = 4.dp), compact = true, dot = fresh)
-        FilledTonalIconButton(onClick = { host.editingTiles = !host.editingTiles }, modifier = Modifier.size(36.dp)) {
-            Icon(
-                if (host.editingTiles) Icons.Rounded.Check else Icons.Rounded.Edit,
-                contentDescription = stringResource(R.string.volet_edit_tiles),
-                modifier = Modifier.size(18.dp),
-            )
+        HeaderButton(if (host.editingTiles) Icons.Rounded.Check else Icons.Rounded.Edit, stringResource(R.string.volet_edit_tiles), compact = true) {
+            host.editingTiles = !host.editingTiles
         }
         Spacer(Modifier.width(4.dp))
-        FilledTonalIconButton(onClick = { host.startActivity(Intent(Settings.ACTION_SETTINGS)) }, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.volet_open_settings), modifier = Modifier.size(18.dp))
+        HeaderButton(Icons.Rounded.Settings, stringResource(R.string.volet_open_settings), compact = true) {
+            host.startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+}
+
+/** Bouton rond de l'en-tête : tonal en Material, pastille de verre en Liquid Glass. */
+@Composable
+private fun HeaderButton(icon: ImageVector, label: String, compact: Boolean = false, onClick: () -> Unit) {
+    val size = if (compact) Modifier.size(36.dp) else Modifier
+    val content = @Composable { Icon(icon, contentDescription = label, modifier = if (compact) Modifier.size(18.dp) else Modifier) }
+    if (LocalGlass.current == null) {
+        FilledTonalIconButton(onClick, size) { content() }
+    } else {
+        val scheme = MaterialTheme.colorScheme
+        IconButton(onClick, size, colors = IconButtonDefaults.iconButtonColors(contentColor = scheme.onSecondaryContainer)) {
+            Box(Modifier.fillMaxSize().glassBackground(scheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) { content() }
         }
     }
 }

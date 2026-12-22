@@ -124,16 +124,16 @@ internal fun VoletPanelContent(
                     .graphicsLayer { alpha = min(host.expansion, 1f) }
                     .drawBehind {
                         // Liquid Glass sans flou système (MagicOS) : la capture floutée remplace le voile presque opaque.
-                        val veil = if (blur) null else glass?.backdrop?.veil
-                        val shown = if (veil == null) 0f else glass?.reveal ?: 0f
-                        if (veil != null) {
+                        val veil = glass?.backdrop?.veil
+                        val shown = if (veil == null) 0f else glass.reveal
+                        if (veil != null && !blur) {
                             drawImage(
                                 veil.image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                                 alpha = shown, filterQuality = FilterQuality.Medium,
                             )
                         }
                         val tone = scheme.surfaceContainerLowest
-                        val over = veil?.scrim(s.scrimOpacity, darkTheme = tone.luminance() < 0.5f) ?: scrimAlpha
+                        val over = veil?.scrim(glass.veil, darkTheme = tone.luminance() < 0.5f) ?: scrimAlpha
                         drawRect(tone, alpha = lerp(scrimAlpha, over, shown))
                     }
                     .pointerInput(Unit) { detectTapGestures { host.close() } },

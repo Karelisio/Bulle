@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+**Liquid Glass**
+- Volet : le fond reste transparent. Il reprenait l'opacité réglée pour le style Material, et devenait presque noir quand elle était élevée. Liquid Glass a désormais son propre voile (25 % par défaut), réglable au même endroit : réglages du Volet → Opacité du voile.
+- Volet : les boutons « modifier les tuiles » et « réglages » de l'en-tête sont aussi en verre.
+
 ## 0.12.0
 **Nouveau style : Liquid Glass**
 - Réglages → Style → Interface : « Material » (par défaut, inchangé) ou « Liquid Glass », avec l'intensité des reflets.

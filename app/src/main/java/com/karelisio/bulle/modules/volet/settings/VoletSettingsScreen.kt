@@ -76,6 +76,8 @@ import com.karelisio.bulle.R
 import com.karelisio.bulle.core.apps.AppCatalog
 import com.karelisio.bulle.core.apps.AppEntry
 import com.karelisio.bulle.core.apps.AppIcon
+import com.karelisio.bulle.core.settings.AppLook
+import com.karelisio.bulle.core.settings.LookSettings
 import com.karelisio.bulle.core.settings.SettingsRepository
 import com.karelisio.bulle.modules.volet.VoletController
 import com.karelisio.bulle.modules.volet.VoletDensity
@@ -85,6 +87,7 @@ import com.karelisio.bulle.modules.volet.VoletSettings
 import com.karelisio.bulle.modules.volet.VoletZones
 import com.karelisio.bulle.modules.volet.history.NotificationHistoryScreen
 import com.karelisio.bulle.ui.components.cascade
+import com.karelisio.bulle.ui.components.rememberLiveValue
 import com.karelisio.bulle.ui.onboarding.PermissionGlyph
 import com.karelisio.bulle.ui.onboarding.PermissionLogic
 import com.karelisio.bulle.ui.onboarding.PillState
@@ -123,6 +126,8 @@ private fun VoletSettingsContent(onBack: () -> Unit, onOpenHistory: () -> Unit) 
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val saved by remember { SettingsRepository.flow(context).map { it.volet } }.collectAsStateWithLifecycle(null)
+    val look by remember { SettingsRepository.flow(context).map { it.look } }.collectAsStateWithLifecycle(LookSettings())
+    val glassVeil = rememberLiveValue(look.veil) { v -> SettingsRepository.update(context) { it.copy(look = it.look.copy(veil = v)) } }
     // Brouillon local : les curseurs bougent sans attendre l'écriture des réglages.
     var draft by remember { mutableStateOf(VoletSettings()) }
     LaunchedEffect(saved) { saved?.let { draft = it } }
@@ -274,7 +279,10 @@ private fun VoletSettingsContent(onBack: () -> Unit, onOpenHistory: () -> Unit) 
 
             item("look") {
                 SectionCard(Icons.Rounded.Palette, stringResource(R.string.vset_look), 2) {
-                    VoletMiniPreview(s)
+                    // Liquid Glass a son propre voile, bien plus transparent que celui du style Material.
+                    val inGlass = look.look == AppLook.GLASS
+                    val scrim = if (inGlass) glassVeil.value else s.scrimOpacity
+                    VoletMiniPreview(s.copy(scrimOpacity = scrim))
                     Spacer(Modifier.height(8.dp))
                     SliderRow(
                         label = stringResource(R.string.vset_blur),
@@ -286,11 +294,14 @@ private fun VoletSettingsContent(onBack: () -> Unit, onOpenHistory: () -> Unit) 
                     )
                     SliderRow(
                         label = stringResource(R.string.vset_scrim),
-                        value = s.scrimOpacity,
-                        valueText = stringResource(R.string.vset_percent, (s.scrimOpacity * 100).roundToInt()),
-                        range = VoletSettingsBounds.SCRIM_MIN..VoletSettingsBounds.SCRIM_MAX,
-                        onChange = { v -> live { it.copy(scrimOpacity = (v * 100).roundToInt() / 100f) } },
-                        onDone = { commit { it.copy(scrimOpacity = draft.scrimOpacity) } },
+                        value = scrim,
+                        valueText = stringResource(R.string.vset_percent, (scrim * 100).roundToInt()),
+                        range = (if (inGlass) 0f else VoletSettingsBounds.SCRIM_MIN)..VoletSettingsBounds.SCRIM_MAX,
+                        onChange = { v ->
+                            val rounded = (v * 100).roundToInt() / 100f
+                            if (inGlass) glassVeil.drag(rounded) else live { it.copy(scrimOpacity = rounded) }
+                        },
+                        onDone = { if (inGlass) glassVeil.finish() else commit { it.copy(scrimOpacity = draft.scrimOpacity) } },
                     )
                     SliderRow(
                         label = stringResource(R.string.vset_tiles),

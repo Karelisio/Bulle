@@ -69,4 +69,6 @@ data class LookSettings(
     val look: AppLook = AppLook.MATERIAL,
     /** Intensité des reflets du verre (0 – 1). */
     val reflections: Float = 0.7f,
+    /** Voile posé sur l'écran flouté derrière le Volet (0 – 1), à part de celui du style Material, bien plus opaque. */
+    val veil: Float = 0.25f,
 )
